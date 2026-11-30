@@ -496,36 +496,41 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             />
           </div>
 
-          <div className="sm:col-span-2 flex flex-wrap items-center gap-4 pt-1">
-            <label className="inline-flex items-center gap-2 text-xs text-[#1C1C1E] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={featured}
-                onChange={(e) => setFeatured(e.target.checked)}
-                className="rounded"
-              />
-              <span>Mostrar nos Destaques da loja</span>
-            </label>
+          <div className="sm:col-span-2 space-y-2 pt-1">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex items-center gap-2 text-xs text-[#1C1C1E] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  className="rounded"
+                />
+                <span>Mostrar nos Destaques da loja</span>
+              </label>
 
-            <label className="inline-flex items-center gap-2 text-xs text-[#1C1C1E] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isNew}
-                onChange={(e) => setIsNew(e.target.checked)}
-                className="rounded"
-              />
-              <span>Assinalar como Novidade</span>
-            </label>
+              <label className="inline-flex items-center gap-2 text-xs text-[#1C1C1E] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isNew}
+                  onChange={(e) => setIsNew(e.target.checked)}
+                  className="rounded"
+                />
+                <span>Assinalar como Novidade</span>
+              </label>
 
-            <label className="inline-flex items-center gap-2 text-xs text-[#1C1C1E] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isSet}
-                onChange={(e) => setIsSet(e.target.checked)}
-                className="rounded"
-              />
-              <span>Conjunto (abaixo do banner de entrega)</span>
-            </label>
+              <label className="inline-flex items-center gap-2 text-xs text-[#1C1C1E] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isSet}
+                  onChange={(e) => setIsSet(e.target.checked)}
+                  className="rounded"
+                />
+                <span>Conjunto (abaixo do banner de entrega)</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-[#72726E]">
+              Se desmarcar Destaques e Novidade, o produto aparece apenas no seu destaque/categoria própria (ou em Conjuntos) e não entra em &ldquo;Novidades &amp; Destaques&rdquo;.
+            </p>
           </div>
         </div>
 

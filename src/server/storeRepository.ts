@@ -238,6 +238,18 @@ function mergeStorefrontConfig(raw: unknown): StorefrontConfig {
           ? obj.policies.returnPolicy.trim().slice(0, 1200)
           : DEFAULT_STOREFRONT_CONFIG.policies!.returnPolicy,
     },
+    favoriteBadge: {
+      enabled: obj.favoriteBadge?.enabled !== false,
+      text:
+        typeof obj.favoriteBadge?.text === 'string' && obj.favoriteBadge.text.trim()
+          ? obj.favoriteBadge.text.trim().slice(0, 40)
+          : DEFAULT_STOREFRONT_CONFIG.favoriteBadge!.text,
+    },
+    promoTickerEnabled: obj.promoTickerEnabled !== false,
+    promoTickerText:
+      typeof obj.promoTickerText === 'string' && obj.promoTickerText.trim()
+        ? obj.promoTickerText.trim().slice(0, 220)
+        : DEFAULT_STOREFRONT_CONFIG.promoTickerText,
     guarantees:
       Array.isArray(obj.guarantees) && obj.guarantees.length > 0
         ? obj.guarantees

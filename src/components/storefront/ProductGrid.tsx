@@ -153,12 +153,18 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     el.scrollBy({ left: direction * step, behavior: 'smooth' });
   };
 
+  const favoriteBadgeEnabled = cfg.favoriteBadge?.enabled !== false;
+  const favoriteBadgeText = (
+    cfg.favoriteBadge?.text ?? '31% OFF'
+  ).trim();
+  const promoTickerEnabled = cfg.promoTickerEnabled !== false;
+  const promoTickerText =
+    cfg.promoTickerText?.trim() ||
+    'PROMOÇÃO DE NATAL & BLACK FRIDAY · 31% DE DESCONTO EM TODOS OS PRODUTOS';
+
   const favoriteCarouselProducts = useMemo(() => {
-    const featured = products.filter((p) => p.featured || wishlist.includes(p.id));
-    if (featured.length >= 4) return featured;
-    const seen = new Set(featured.map((p) => p.id));
-    return [...featured, ...products.filter((p) => !seen.has(p.id))];
-  }, [products, wishlist]);
+    return products.filter((p) => Boolean(p.featured));
+  }, [products]);
 
   const filteredProducts = useMemo(() => {
     const normalizeText = (val: string) =>
@@ -176,8 +182,12 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       }
 
       const matchesCat =
-        terms.length > 0 || selectedCategory === 'Todos'
+        terms.length > 0
           ? true
+          : selectedCategory === 'Todos'
+          ? wishlistOnly
+            ? true
+            : Boolean(p.featured || p.isNew)
           : saleCategoryNames.has(selectedCategory)
           ? Boolean(p.onSale || p.originalPrice || p.category === selectedCategory)
           : p.category === selectedCategory;
@@ -211,7 +221,11 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     });
   };
 
-  const renderProductCard = (product: Product, wrapperClass = '') => {
+  const renderProductCard = (
+    product: Product,
+    wrapperClass = '',
+    showFavoriteBadge = false
+  ) => {
     const isWishlisted = wishlist.includes(product.id);
     const outOfStock = product.stock <= 0;
 
@@ -221,7 +235,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         onClick={() => setQuickViewProduct(product)}
         className={`group cursor-pointer rounded-[22px] bg-[#F3F3F3] p-3 sm:p-4 pb-4 sm:pb-5 flex flex-col transition-transform duration-200 hover:-translate-y-0.5 ${wrapperClass}`}
       >
-        {/* Top Row: Wishlist Heart + Status label completely clear of the product photo */}
+        {/* Top Row: Wishlist Heart + Status or Promo Seal completely clear of the product photo */}
         <div className="flex items-center justify-between gap-2 mb-2">
           <button
             type="button"
@@ -238,7 +252,11 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             />
           </button>
 
-          {outOfStock ? (
+          {showFavoriteBadge && favoriteBadgeEnabled && favoriteBadgeText ? (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-bold tracking-wide uppercase whitespace-nowrap shrink-0">
+              {favoriteBadgeText}
+            </span>
+          ) : outOfStock ? (
             <span className="text-[11px] font-medium text-[#666666]">Esgotado</span>
           ) : product.onSale ? (
             <span className="text-[11px] font-semibold text-[#111111]">Saldos</span>
@@ -288,87 +306,111 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   };
 
   return (
-    <section
-      id="catalog"
-      className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-10 lg:pb-12 space-y-8 lg:space-y-10"
-    >
-      {/* ALWAYS-VISIBLE HORIZONTAL CAROUSEL: "As Nossas Escolhas Favoritas" */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-[17px] sm:text-xl lg:text-2xl font-semibold text-[#111111] tracking-tight">
-            {cfg.catalogTitle || 'As Nossas Escolhas Favoritas'}
-          </h2>
+    <section id="catalog" className="pt-4 lg:pt-6 pb-10 lg:pb-12 space-y-8 lg:space-y-10">
+      {/* HORIZONTAL CAROUSEL: "As Nossas Escolhas Favoritas" */}
+      {(favoriteCarouselProducts.length > 0 || !isStoreLoaded) && (
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-[17px] sm:text-xl lg:text-2xl font-semibold text-[#111111] tracking-tight">
+              {cfg.catalogTitle || 'As Nossas Escolhas Favoritas'}
+            </h2>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {favoriteCarouselProducts.length > 1 && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => scrollCarousel('left')}
-                  aria-label="Rolar para a esquerda"
-                  className="w-8 h-8 rounded-full bg-[#EFEFEF] hover:bg-[#111111] hover:text-white text-[#111111] flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollCarousel('right')}
-                  aria-label="Rolar para a direita"
-                  className="w-8 h-8 rounded-full bg-[#EFEFEF] hover:bg-[#111111] hover:text-white text-[#111111] flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                onResetView();
-                setSelectedCategory('Todos');
-                setSearchQuery('');
-              }}
-              className="inline-flex items-center gap-0.5 text-xs sm:text-sm font-medium text-[#555555] hover:text-[#111111] transition-colors whitespace-nowrap shrink-0 cursor-pointer ml-1"
-            >
-              <span>Ver Todos</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {favoriteCarouselProducts.length === 0 && !isStoreLoaded ? (
-          <div className="flex items-stretch gap-4 sm:gap-5 overflow-hidden pb-2">
-            {[0, 1, 2, 3].map((idx) => (
-              <div
-                key={`skel-card-${idx}`}
-                className="w-[68%] sm:w-[44%] md:w-[31%] lg:w-[23.8%] shrink-0 rounded-[22px] bg-[#F3F3F3] p-4 space-y-3 animate-pulse"
-              >
-                <div className="flex justify-between items-center">
-                  <div className="w-8 h-8 rounded-full bg-black/8" />
-                  <div className="w-14 h-3 rounded-full bg-black/8" />
+            <div className="flex items-center gap-2 shrink-0">
+              {favoriteCarouselProducts.length > 1 && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => scrollCarousel('left')}
+                    aria-label="Rolar para a esquerda"
+                    className="w-8 h-8 rounded-full bg-[#EFEFEF] hover:bg-[#111111] hover:text-white text-[#111111] flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollCarousel('right')}
+                    aria-label="Rolar para a direita"
+                    className="w-8 h-8 rounded-full bg-[#EFEFEF] hover:bg-[#111111] hover:text-white text-[#111111] flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
-                <div className="w-full aspect-[3/4] rounded-[16px] bg-white/80" />
-                <div className="h-4 w-3/4 mx-auto rounded-full bg-black/8" />
-                <div className="h-3 w-1/3 mx-auto rounded-full bg-black/8" />
-                <div className="h-8 w-full rounded-full bg-black/10" />
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  onResetView();
+                  setSelectedCategory('Todos');
+                  setSearchQuery('');
+                }}
+                className="inline-flex items-center gap-0.5 text-xs sm:text-sm font-medium text-[#555555] hover:text-[#111111] transition-colors whitespace-nowrap shrink-0 cursor-pointer ml-1"
+              >
+                <span>Ver Todos</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {favoriteCarouselProducts.length === 0 && !isStoreLoaded ? (
+            <div className="flex items-stretch gap-4 sm:gap-5 overflow-hidden pb-2">
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={`skel-card-${idx}`}
+                  className="w-[68%] sm:w-[44%] md:w-[31%] lg:w-[23.8%] shrink-0 rounded-[22px] bg-[#F3F3F3] p-4 space-y-3 animate-pulse"
+                >
+                  <div className="flex justify-between items-center">
+                    <div className="w-8 h-8 rounded-full bg-black/8" />
+                    <div className="w-14 h-3 rounded-full bg-black/8" />
+                  </div>
+                  <div className="w-full aspect-[3/4] rounded-[16px] bg-white/80" />
+                  <div className="h-4 w-3/4 mx-auto rounded-full bg-black/8" />
+                  <div className="h-3 w-1/3 mx-auto rounded-full bg-black/8" />
+                  <div className="h-8 w-full rounded-full bg-black/10" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div
+              ref={carouselRef}
+              className="flex items-stretch gap-4 sm:gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {favoriteCarouselProducts.map((product) =>
+                renderProductCard(
+                  product,
+                  'w-[68%] sm:w-[44%] md:w-[31%] lg:w-[23.8%] shrink-0 snap-start',
+                  true
+                )
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* RED PROMO MARQUEE STRIP BELOW FAVORITE PRODUCTS */}
+      {promoTickerEnabled && promoTickerText && (
+        <div
+          aria-label="Promoção de Natal e Black Friday"
+          className="w-full bg-[#DC0000] text-white py-3 sm:py-4 overflow-hidden select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-1px_0_rgba(0,0,0,0.12)]"
+        >
+          <div className="lunora-marquee-track">
+            {[0, 1].map((loopIdx) => (
+              <div key={loopIdx} className="flex shrink-0 items-center">
+                {[0, 1, 2, 3].map((copyIdx) => (
+                  <span
+                    key={`${loopIdx}-${copyIdx}`}
+                    className="whitespace-nowrap px-8 sm:px-14 text-sm sm:text-xl lg:text-2xl font-extrabold uppercase tracking-wider text-white"
+                  >
+                    {promoTickerText}
+                  </span>
+                ))}
               </div>
             ))}
           </div>
-        ) : favoriteCarouselProducts.length > 0 ? (
-          <div
-            ref={carouselRef}
-            className="flex items-stretch gap-4 sm:gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {favoriteCarouselProducts.map((product) =>
-              renderProductCard(
-                product,
-                'w-[68%] sm:w-[44%] md:w-[31%] lg:w-[23.8%] shrink-0 snap-start'
-              )
-            )}
-          </div>
-        ) : null}
-      </div>
+        </div>
+      )}
 
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8 lg:space-y-10">
       {/* CUSTOM VITRINE HIGHLIGHTS MARQUEE INTERATIVO (ROLA SEM PARAR, COM CONTROLO DE PARAR E ROLAR MANUALMENTE) */}
       {highlightsList.length > 0 && (
         <div className="space-y-3">
@@ -595,21 +637,37 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             <p className="text-base sm:text-lg font-semibold text-[#111111] mb-1.5">
               {wishlistOnly
                 ? 'Ainda não guardou nenhum artigo nos favoritos'
+                : selectedCategory === 'Todos' && !searchQuery.trim()
+                ? 'Nenhum artigo assinalado em Novidades & Destaques'
                 : 'Nenhuma peça encontrada nesta seleção'}
             </p>
             <p className="text-xs sm:text-sm text-[#666666] mb-5">
-              Toque no coração de um artigo para guardar ou explore toda a coleção.
+              {selectedCategory === 'Todos' && !searchQuery.trim() && !wishlistOnly
+                ? 'Explore as categorias acima ou os destaques da loja para ver todas as peças disponíveis.'
+                : 'Toque no coração de um artigo para guardar ou explore toda a coleção.'}
             </p>
             <button
               type="button"
               onClick={() => {
                 onResetView();
-                setSelectedCategory('Todos');
                 setSearchQuery('');
+                if (selectedCategory === 'Todos' && !searchQuery.trim() && !wishlistOnly) {
+                  const firstPopulatedCat =
+                    filterTabs.find(
+                      (c) => c !== 'Todos' && products.some((p) => p.category === c)
+                    ) ||
+                    products[0]?.category ||
+                    'Todos';
+                  setSelectedCategory(firstPopulatedCat);
+                } else {
+                  setSelectedCategory('Todos');
+                }
               }}
               className="px-5 py-2.5 bg-[#111111] text-white text-xs font-medium rounded-full hover:bg-[#2A2A2A] transition-colors cursor-pointer"
             >
-              Ver Todos os Artigos
+              {selectedCategory === 'Todos' && !searchQuery.trim() && !wishlistOnly
+                ? 'Explorar Categorias'
+                : 'Ver Todos os Artigos'}
             </button>
           </div>
         ) : filteredProducts.length > 0 ? (
@@ -617,6 +675,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             {filteredProducts.map((product) => renderProductCard(product))}
           </div>
         ) : null}
+      </div>
       </div>
     </section>
   );

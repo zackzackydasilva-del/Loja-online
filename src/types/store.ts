@@ -346,6 +346,12 @@ export interface StorefrontConfig {
   paymentMethods?: PaymentMethodConfig[];
   deliveryInfoCard?: DeliveryInfoCardConfig;
   policies?: StorePoliciesConfig;
+  favoriteBadge?: {
+    enabled: boolean;
+    text: string;
+  };
+  promoTickerEnabled?: boolean;
+  promoTickerText?: string;
   catalogEyebrow: string;
   catalogTitle: string;
   guarantees: TrustBadgeConfig[];

@@ -196,6 +196,13 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   },
   catalogEyebrow: 'Catálogo',
   catalogTitle: 'As Nossas Escolhas Favoritas',
+  favoriteBadge: {
+    enabled: true,
+    text: '31% OFF',
+  },
+  promoTickerEnabled: true,
+  promoTickerText:
+    'PROMOÇÃO DE NATAL & BLACK FRIDAY · 31% DE DESCONTO EM TODOS OS PRODUTOS',
   guarantees: [
     { title: 'Envio Gratuito', subtitle: 'Em compras acima de 50 000 Kz' },
     { title: 'Devoluções Simples', subtitle: '30 dias para trocar ou devolver' },

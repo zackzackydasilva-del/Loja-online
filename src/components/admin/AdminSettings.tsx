@@ -131,6 +131,18 @@ function mergeStorefrontConfig(cfg?: Partial<StorefrontConfig>): StorefrontConfi
       Array.isArray(cfg?.paymentMethods) && cfg.paymentMethods.length > 0
         ? cfg.paymentMethods
         : DEFAULT_STOREFRONT_CONFIG.paymentMethods,
+    favoriteBadge: {
+      enabled: cfg?.favoriteBadge?.enabled !== false,
+      text:
+        typeof cfg?.favoriteBadge?.text === 'string' && cfg.favoriteBadge.text.trim()
+          ? cfg.favoriteBadge.text
+          : DEFAULT_STOREFRONT_CONFIG.favoriteBadge!.text,
+    },
+    promoTickerEnabled: cfg?.promoTickerEnabled !== false,
+    promoTickerText:
+      typeof cfg?.promoTickerText === 'string' && cfg.promoTickerText.trim()
+        ? cfg.promoTickerText
+        : DEFAULT_STOREFRONT_CONFIG.promoTickerText,
     guarantees:
       cfg?.guarantees && cfg.guarantees.length > 0
         ? cfg.guarantees
@@ -1027,6 +1039,48 @@ export const AdminSettings: React.FC = () => {
                 />
               </div>
 
+              <div className="p-4 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1C1C1E]">
+                      Faixa Vermelha Abaixo de &ldquo;As Nossas Escolhas Favoritas&rdquo;
+                    </p>
+                    <p className="text-[11px] text-[#555552]">
+                      Faixa em destaque com letras brancas grandes a rolar continuamente na loja.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSfDraft({
+                        ...sf,
+                        promoTickerEnabled: sf.promoTickerEnabled === false,
+                      })
+                    }
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                      sf.promoTickerEnabled !== false
+                        ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                        : 'bg-[#EFECE5] text-[#555552] hover:bg-[#E4DFD4]'
+                    }`}
+                  >
+                    {sf.promoTickerEnabled !== false ? 'Visível na Loja' : 'Oculto'}
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  maxLength={220}
+                  value={
+                    sf.promoTickerText ??
+                    DEFAULT_STOREFRONT_CONFIG.promoTickerText ??
+                    ''
+                  }
+                  onChange={(e) => updateSfDraft({ ...sf, promoTickerText: e.target.value })}
+                  placeholder="PROMOÇÃO DE NATAL & BLACK FRIDAY · 31% DE DESCONTO EM TODOS OS PRODUTOS"
+                  className="w-full bg-white border border-black/15 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none focus:border-[#1C1C1E]"
+                />
+              </div>
+
               <div className="pt-2 border-t border-black/6 space-y-3">
                 <p className="text-xs font-semibold text-[#1C1C1E]">
                   Links do Menu Superior da Loja
@@ -1672,7 +1726,7 @@ export const AdminSettings: React.FC = () => {
 
                         <ImageField
                           label="Fotografia do Banner Inferior (Pagamento na Entrega)"
-                          recommendedSize="1366 × 156 px · WEBP (proporção 8,76:1)"
+                          recommendedSize="1440 × 360 px · WEBP/JPG (banner largo — imagem completa)"
                           value={slide.image}
                           allowEmpty
                           uploadFolder="banners"
@@ -1975,6 +2029,55 @@ export const AdminSettings: React.FC = () => {
                     onChange={(e) => updateSfDraft({ ...sf, catalogTitle: e.target.value })}
                     placeholder="Ex: As Nossas Escolhas Favoritas"
                     className="w-full border border-black/15 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#1C1C1E]"
+                  />
+                </div>
+
+                {/* Editable Favorite Products Promo Badge (31% OFF) */}
+                <div className="p-3.5 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-[#1C1C1E]">
+                        Selo nos Produtos de &ldquo;As Nossas Escolhas Favoritas&rdquo;
+                      </p>
+                      <p className="text-[11px] text-[#72726E]">
+                        Aparece em todos os cartões desta secção (ex: 31% OFF).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSfDraft({
+                          ...sf,
+                          favoriteBadge: {
+                            enabled: sf.favoriteBadge?.enabled === false,
+                            text: sf.favoriteBadge?.text || '31% OFF',
+                          },
+                        })
+                      }
+                      className={`px-3 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                        sf.favoriteBadge?.enabled !== false
+                          ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                          : 'bg-[#EFECE5] text-[#555552] hover:bg-[#E4DFD4]'
+                      }`}
+                    >
+                      {sf.favoriteBadge?.enabled !== false ? 'Visível' : 'Oculto'}
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={sf.favoriteBadge?.text ?? '31% OFF'}
+                    onChange={(e) =>
+                      updateSfDraft({
+                        ...sf,
+                        favoriteBadge: {
+                          enabled: sf.favoriteBadge?.enabled !== false,
+                          text: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="31% OFF"
+                    className="w-full bg-white border border-black/15 rounded-xl px-3 py-2 text-xs font-bold text-[#DC0000] uppercase focus:outline-none focus:border-[#1C1C1E]"
                   />
                 </div>
 

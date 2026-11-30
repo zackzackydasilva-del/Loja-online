@@ -39,27 +39,42 @@ export const StorefrontBottomBanner: React.FC<StorefrontBottomBannerProps> = ({
       aria-label="Banner de pagamento na entrega"
       className={compact ? 'bg-white pt-2 pb-5 sm:pb-6' : 'bg-white pt-2 pb-6 sm:pb-8'}
     >
-      {/* 1366 x 156 px (~8.76:1) WEBP Banner Container */}
-      <div className="max-w-[1366px] mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Full-bleed edge-to-edge banner with increased proportion and complete uncropped photography */}
+      <div className="w-full">
         {hasVisualSlides && currentSlide ? (
-          <div className="relative w-full aspect-[1366/156] min-h-[82px] sm:min-h-[112px] lg:min-h-[156px] rounded-[16px] sm:rounded-[20px] overflow-hidden bg-[#09090B] text-white shadow-[0_10px_28px_-16px_rgba(0,0,0,0.4)]">
+          <div
+            className={`relative w-full overflow-hidden bg-[#09090B] text-white ${
+              compact
+                ? 'h-[180px] sm:h-[230px] lg:h-[270px]'
+                : 'h-[215px] sm:h-[290px] lg:h-[360px] xl:h-[400px]'
+            }`}
+          >
+            {/* Ambient edge-filling layer so corners and sides have zero white/blank space */}
+            <SafeImage
+              src={currentSlide.image}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-2xl opacity-65 brightness-50 pointer-events-none select-none"
+            />
+
+            {/* Complete uncropped foreground photograph */}
             <SafeImage
               src={currentSlide.image}
               alt={currentSlide.caption || bottomBanner.title}
-              className="w-full h-full object-cover object-center block transition-opacity duration-300"
+              className="relative z-[1] w-full h-full object-contain object-center block transition-opacity duration-300"
             />
 
-            {/* Subtle edge dark vignette + left legibility scrim */}
-            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_40px_10px_rgba(9,9,11,0.8)]" />
-            <div className="absolute inset-y-0 left-0 w-[68%] sm:w-[54%] bg-gradient-to-r from-[#09090B]/90 via-[#09090B]/55 to-transparent pointer-events-none" />
+            {/* Subtle outer edge vignette + left copy readability scrim */}
+            <div className="absolute inset-0 z-[2] pointer-events-none shadow-[inset_0_0_64px_14px_rgba(9,9,11,0.8)]" />
+            <div className="absolute inset-y-0 left-0 z-[2] w-[82%] sm:w-[58%] lg:w-[46%] bg-gradient-to-r from-[#09090B]/88 via-[#09090B]/48 to-transparent pointer-events-none" />
 
-            {/* Compact Slim Copy + CTA fitting 8.76:1 Strip */}
-            <div className="absolute inset-0 z-10 px-4 sm:px-7 lg:px-9 flex items-center justify-between gap-3 pointer-events-none">
-              <div className="min-w-0 max-w-[70%]">
-                <h2 className="text-xs sm:text-lg lg:text-xl font-semibold tracking-tight uppercase leading-tight text-white truncate drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+            {/* Left Copy & CTA */}
+            <div className="absolute inset-0 z-10 max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-10 flex items-center justify-between gap-4 pointer-events-none">
+              <div className="min-w-0 max-w-[68%] sm:max-w-lg">
+                <h2 className="text-sm sm:text-2xl lg:text-3xl font-semibold tracking-tight uppercase leading-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
                   {bottomBanner.title || fallbackBanner.title}
                 </h2>
-                <p className="hidden sm:block text-[11px] lg:text-xs text-white/85 truncate mt-0.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
+                <p className="hidden sm:block text-xs lg:text-sm text-white/90 line-clamp-2 mt-1.5 drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
                   {bottomBanner.subtitle || fallbackBanner.subtitle}
                 </p>
               </div>
@@ -68,33 +83,41 @@ export const StorefrontBottomBanner: React.FC<StorefrontBottomBannerProps> = ({
                 <button
                   type="button"
                   onClick={() => onShopNow(bottomBanner.targetCategory || 'Todos')}
-                  className="inline-flex items-center gap-1 px-3 sm:px-5 py-1.5 sm:py-2 rounded-full bg-white text-[#111111] text-[10px] sm:text-xs font-semibold hover:bg-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-md"
+                  className="inline-flex items-center gap-1.5 px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-white text-[#111111] text-[11px] sm:text-xs font-semibold hover:bg-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-md"
                 >
                   <span>{bottomBanner.ctaText || fallbackBanner.ctaText}</span>
-                  <ChevronsRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={2.2} />
+                  <ChevronsRight className="w-3.5 h-3.5" strokeWidth={2.2} />
                 </button>
               </div>
             </div>
           </div>
         ) : (
-          <div className="relative w-full aspect-[1366/156] min-h-[82px] sm:min-h-[112px] lg:min-h-[156px] rounded-[16px] sm:rounded-[20px] overflow-hidden bg-[radial-gradient(circle_at_74%_44%,#2C2C32_0%,#141417_54%,#09090B_100%)] text-white px-4 sm:px-7 lg:px-9 flex items-center justify-between gap-3 shadow-[0_10px_28px_-16px_rgba(0,0,0,0.4)]">
-            <div className="min-w-0 max-w-[70%]">
-              <h2 className="text-xs sm:text-lg lg:text-xl font-semibold tracking-tight uppercase leading-tight text-white truncate">
-                {bottomBanner.title || fallbackBanner.title}
-              </h2>
-              <p className="hidden sm:block text-[11px] lg:text-xs text-white/75 truncate mt-0.5">
-                {bottomBanner.subtitle || fallbackBanner.subtitle}
-              </p>
-            </div>
+          <div
+            className={`relative w-full overflow-hidden bg-[radial-gradient(circle_at_74%_44%,#2C2C32_0%,#141417_54%,#09090B_100%)] text-white ${
+              compact
+                ? 'h-[160px] sm:h-[210px] lg:h-[240px]'
+                : 'h-[200px] sm:h-[260px] lg:h-[320px]'
+            }`}
+          >
+            <div className="max-w-[1360px] mx-auto h-full px-5 sm:px-8 lg:px-10 flex items-center justify-between gap-4">
+              <div className="min-w-0 max-w-[68%] sm:max-w-lg">
+                <h2 className="text-sm sm:text-2xl lg:text-3xl font-semibold tracking-tight uppercase leading-tight text-white">
+                  {bottomBanner.title || fallbackBanner.title}
+                </h2>
+                <p className="hidden sm:block text-xs lg:text-sm text-white/80 line-clamp-2 mt-1.5">
+                  {bottomBanner.subtitle || fallbackBanner.subtitle}
+                </p>
+              </div>
 
-            <button
-              type="button"
-              onClick={() => onShopNow(bottomBanner.targetCategory || 'Todos')}
-              className="inline-flex items-center gap-1 px-3 sm:px-5 py-1.5 sm:py-2 rounded-full bg-white text-[#111111] text-[10px] sm:text-xs font-semibold hover:bg-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
-            >
-              <span>{bottomBanner.ctaText || fallbackBanner.ctaText}</span>
-              <ChevronsRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={2.2} />
-            </button>
+              <button
+                type="button"
+                onClick={() => onShopNow(bottomBanner.targetCategory || 'Todos')}
+                className="inline-flex items-center gap-1.5 px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-white text-[#111111] text-[11px] sm:text-xs font-semibold hover:bg-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+              >
+                <span>{bottomBanner.ctaText || fallbackBanner.ctaText}</span>
+                <ChevronsRight className="w-3.5 h-3.5" strokeWidth={2.2} />
+              </button>
+            </div>
           </div>
         )}
 
