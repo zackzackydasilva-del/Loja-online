@@ -1,7 +1,8 @@
 export async function compressImageFileToDataUrl(
   file: File,
   maxWidth = 960,
-  quality = 0.76
+  quality = 0.76,
+  preferredFormat?: 'image/webp' | 'image/jpeg'
 ): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Selecione um ficheiro de imagem válido (PNG, JPG ou WebP).');
@@ -9,6 +10,9 @@ export async function compressImageFileToDataUrl(
   if (file.type === 'image/svg+xml') {
     throw new Error('Ficheiros SVG não são permitidos por segurança. Use PNG, JPG ou WebP.');
   }
+
+  const outputMime =
+    preferredFormat || (file.type === 'image/webp' ? 'image/webp' : 'image/jpeg');
 
   const objectUrl = URL.createObjectURL(file);
   try {
@@ -32,18 +36,20 @@ export async function compressImageFileToDataUrl(
         throw new Error('Erro ao processar imagem no navegador.');
       }
 
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, width, height);
+      if (outputMime === 'image/jpeg') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+      }
       ctx.drawImage(img, 0, 0, width, height);
-      return canvas.toDataURL('image/jpeg', targetQuality);
+      return canvas.toDataURL(outputMime, targetQuality);
     };
 
     let dataUrl = renderScaled(maxWidth, quality);
-    if (dataUrl.length > 420_000) {
-      dataUrl = renderScaled(Math.min(maxWidth, 760), 0.68);
+    if (dataUrl.length > 480_000) {
+      dataUrl = renderScaled(Math.min(maxWidth, 1200), 0.72);
     }
-    if (dataUrl.length > 360_000) {
-      dataUrl = renderScaled(Math.min(maxWidth, 680), 0.56);
+    if (dataUrl.length > 400_000) {
+      dataUrl = renderScaled(Math.min(maxWidth, 880), 0.62);
     }
     return dataUrl;
   } finally {

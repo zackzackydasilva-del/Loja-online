@@ -47,6 +47,7 @@ export interface Product {
   featured?: boolean;
   isNew?: boolean;
   onSale?: boolean;
+  isSet?: boolean;
 }
 
 export interface CartItem {
@@ -284,6 +285,32 @@ export interface OrderNotificationRecord {
   createdAt: string;
 }
 
+export interface ProductReview {
+  id: string;
+  productId: string;
+  orderId: string;
+  authorName: string;
+  authorCity?: string;
+  rating: number;
+  comment: string;
+  photos: string[];
+  verifiedPurchase: boolean;
+  createdAt: string;
+}
+
+export interface DeliveryInfoCardConfig {
+  enabled: boolean;
+  title: string;
+  body: string;
+}
+
+export interface StorePoliciesConfig {
+  aboutTitle: string;
+  aboutBody: string;
+  deliveryPolicy: string;
+  returnPolicy: string;
+}
+
 export interface StorefrontConfig {
   topNoticeText?: string;
   headerWordmark: string;
@@ -317,6 +344,8 @@ export interface StorefrontConfig {
   shippingFee?: number;
   promoDiscountPercent?: number;
   paymentMethods?: PaymentMethodConfig[];
+  deliveryInfoCard?: DeliveryInfoCardConfig;
+  policies?: StorePoliciesConfig;
   catalogEyebrow: string;
   catalogTitle: string;
   guarantees: TrustBadgeConfig[];

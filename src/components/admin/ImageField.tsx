@@ -50,7 +50,10 @@ export const ImageField: React.FC<ImageFieldProps> = ({
     setUploadError('');
     setUploading(true);
     try {
-      const dataUrl = await compressImageFileToDataUrl(file);
+      const dataUrl =
+        uploadFolder === 'banners'
+          ? await compressImageFileToDataUrl(file, 1440, 0.84, 'image/webp')
+          : await compressImageFileToDataUrl(file);
       let finalUrl = dataUrl;
       if (adminToken) {
         try {

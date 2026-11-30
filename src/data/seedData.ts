@@ -180,6 +180,20 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     { id: 'pm-multicaixa', label: 'Multicaixa Express', enabled: true },
     { id: 'pm-card', label: 'Cartão', enabled: true },
   ],
+  deliveryInfoCard: {
+    enabled: true,
+    title: 'Pagamento na entrega: pague apenas ao receber a sua encomenda.',
+    body: 'Taxa de entrega: calculada de forma transparente no resumo do saco.',
+  },
+  policies: {
+    aboutTitle: 'Sobre a Nossa Loja',
+    aboutBody:
+      'Boutique dedicada a peças intemporais, conforto quotidiano e acabamento cuidado. Cada encomenda é preparada e confirmada passo a passo até chegar às suas mãos.',
+    deliveryPolicy:
+      'Entregas rápidas em 24–48h nas zonas urbanas. Disponibilizamos pagamento seguro no ato da entrega e código de rastreio exclusivo na sua fatura.',
+    returnPolicy:
+      'Trocas e devoluções simples até 30 dias após a receção da encomenda, mediante apresentação da fatura e com o artigo nas condições originais com etiqueta.',
+  },
   catalogEyebrow: 'Catálogo',
   catalogTitle: 'As Nossas Escolhas Favoritas',
   guarantees: [

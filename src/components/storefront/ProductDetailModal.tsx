@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BadgeCheck,
   Check,
   ChevronLeft,
   Heart,
@@ -7,6 +8,8 @@ import {
   Plus,
   Share2,
   ShoppingBag,
+  Star,
+  X,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { Product, ProductColorVariant } from '../../types/store';
@@ -162,6 +165,7 @@ export const ProductDetailModal: React.FC = () => {
     settings,
     cart,
     products,
+    reviews,
     isCartOpen,
     setIsCartOpen,
     setSelectedCategory,
@@ -173,6 +177,7 @@ export const ProductDetailModal: React.FC = () => {
   const [activeColorIdx, setActiveColorIdx] = useState(0);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
 
   const colorOptions = useMemo<ProductColorVariant[]>(() => {
     if (!quickViewProduct) return [];
@@ -207,6 +212,11 @@ export const ProductDetailModal: React.FC = () => {
     return products.filter((p) => p.id !== quickViewProduct.id);
   }, [products, quickViewProduct]);
 
+  const productReviews = useMemo(() => {
+    if (!quickViewProduct) return [];
+    return reviews.filter((r) => r.productId === quickViewProduct.id);
+  }, [reviews, quickViewProduct]);
+
   useEffect(() => {
     if (quickViewProduct) {
       setSelectedSize(quickViewProduct.sizes[0] || 'Único');
@@ -214,6 +224,7 @@ export const ProductDetailModal: React.FC = () => {
       setActiveColorIdx(0);
       setShowSizeGuide(false);
       setCopiedShare(false);
+      setLightboxPhoto(null);
 
       pageContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -423,6 +434,48 @@ export const ProductDetailModal: React.FC = () => {
                   {quickViewProduct.material ? ` · ${quickViewProduct.material}` : ''}
                   {hasMultipleColors && activeOption ? ` · Cor: ${activeOption.name}` : ''}
                 </p>
+                {(() => {
+                  const avg =
+                    productReviews.length > 0
+                      ? +(
+                          productReviews.reduce((s, r) => s + r.rating, 0) /
+                          productReviews.length
+                        ).toFixed(1)
+                      : quickViewProduct.rating || 0;
+                  const count =
+                    productReviews.length > 0
+                      ? productReviews.length
+                      : quickViewProduct.reviewCount || 0;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = document.getElementById('product-reviews');
+                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#111111] hover:underline cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star
+                            key={n}
+                            className={`w-3.5 h-3.5 ${
+                              n <= Math.round(avg)
+                                ? 'fill-[#F59E0B] text-[#F59E0B]'
+                                : 'text-black/20'
+                            }`}
+                          />
+                        ))}
+                      </span>
+                      <span className="font-mono font-semibold tabular-nums">
+                        {count > 0 ? avg.toFixed(1) : 'Novo'}
+                      </span>
+                      <span className="text-[#666666] tabular-nums">
+                        ({count} {count === 1 ? 'depoimento' : 'depoimentos'})
+                      </span>
+                    </button>
+                  );
+                })()}
               </div>
 
               <button
@@ -621,6 +674,160 @@ export const ProductDetailModal: React.FC = () => {
           </div>
         </div>
       </main>
+
+      {/* Customer Reviews & Photo Testimonials Section */}
+      <section
+        id="product-reviews"
+        aria-label="Avaliações e depoimentos de clientes"
+        className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12"
+      >
+        <div className="border-t border-black/8 pt-7 sm:pt-9 space-y-5">
+          {(() => {
+            const avgScore =
+              productReviews.length > 0
+                ? +(
+                    productReviews.reduce((s, r) => s + r.rating, 0) /
+                    productReviews.length
+                  ).toFixed(1)
+                : 0;
+            return (
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-lg sm:text-xl lg:text-2xl font-semibold tracking-tight text-[#111111]">
+                    Avaliações & Depoimentos
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#666666] mt-0.5">
+                    Opiniões reais de clientes com encomenda entregue e confirmada.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl bg-[#F6F6F4] border border-black/6 px-4 py-2.5">
+                  <div className="flex items-center gap-0.5">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star
+                        key={n}
+                        className={`w-4 h-4 ${
+                          n <= Math.round(avgScore)
+                            ? 'fill-[#F59E0B] text-[#F59E0B]'
+                            : 'text-black/15'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-sm font-mono font-bold text-[#111111] tabular-nums">
+                    {productReviews.length > 0 ? `${avgScore.toFixed(1)} / 5` : 'Sem avaliações'}
+                  </span>
+                  <span className="text-xs text-[#666666] tabular-nums">
+                    ({productReviews.length})
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+
+          {productReviews.length === 0 ? (
+            <div className="rounded-2xl bg-[#F6F6F4] border border-black/6 p-6 text-center space-y-1.5">
+              <p className="text-sm font-semibold text-[#111111]">
+                Ainda não existem depoimentos publicados para este artigo.
+              </p>
+              <p className="text-xs text-[#666666] max-w-xl mx-auto">
+                Após receber a sua encomenda e o estado passar para <strong>Entregue</strong>, abra o ícone de <strong>Perfil</strong>, introduza o seu código de rastreio e partilhe a sua avaliação com fotos e texto.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {productReviews.map((review) => (
+                <article
+                  key={review.id}
+                  className="rounded-2xl bg-[#F6F6F4] border border-black/6 p-4 sm:p-5 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star
+                            key={n}
+                            className={`w-3.5 h-3.5 ${
+                              n <= review.rating
+                                ? 'fill-[#F59E0B] text-[#F59E0B]'
+                                : 'text-black/15'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-mono text-[#777777] tabular-nums">
+                        {review.createdAt}
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-[13px] text-[#222222] leading-relaxed whitespace-pre-line">
+                      {review.comment}
+                    </p>
+
+                    {review.photos && review.photos.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {review.photos.map((photoUrl, pIdx) => (
+                          <button
+                            key={pIdx}
+                            type="button"
+                            onClick={() => setLightboxPhoto(photoUrl)}
+                            aria-label={`Ampliar foto ${pIdx + 1} do depoimento`}
+                            className="w-16 h-16 rounded-xl overflow-hidden bg-white border border-black/10 hover:opacity-90 transition-opacity cursor-pointer"
+                          >
+                            <SafeImage
+                              src={photoUrl}
+                              alt={`Foto de ${review.authorName}`}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-2.5 border-t border-black/8 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-[#111111]">
+                      {review.authorName}
+                      {review.authorCity ? ` · ${review.authorCity}` : ''}
+                    </span>
+                    {review.verifiedPurchase && (
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                        <BadgeCheck className="w-3.5 h-3.5" />
+                        <span>Entregue</span>
+                      </span>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <div
+            className="relative max-w-2xl max-h-[85vh] rounded-2xl overflow-hidden bg-white p-2 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxPhoto(null)}
+              aria-label="Fechar foto"
+              className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <SafeImage
+              src={lightboxPhoto}
+              alt="Foto enviada pelo cliente"
+              className="max-h-[80vh] w-auto object-contain rounded-xl"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Bottom Banner below the product details */}
       <StorefrontBottomBanner

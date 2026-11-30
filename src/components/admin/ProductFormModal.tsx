@@ -58,6 +58,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [sizeMeasurements, setSizeMeasurements] = useState<ProductSizeMeasurement[]>([]);
   const [isNew, setIsNew] = useState(true);
   const [featured, setFeatured] = useState(true);
+  const [isSet, setIsSet] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -82,6 +83,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       );
       setIsNew(Boolean(editingProduct.isNew));
       setFeatured(editingProduct.featured !== false);
+      setIsSet(Boolean(editingProduct.isSet));
     } else {
       setName('');
       setSku(`LUN-${Math.floor(100 + Math.random() * 900)}`);
@@ -97,6 +99,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       setSizeMeasurements([]);
       setIsNew(true);
       setFeatured(true);
+      setIsSet(false);
     }
   }, [editingProduct, isOpen, availableCategories]);
 
@@ -195,6 +198,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       image: image.trim(),
       isNew,
       featured,
+      isSet,
     };
 
     setSubmitting(true);
@@ -511,6 +515,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 className="rounded"
               />
               <span>Assinalar como Novidade</span>
+            </label>
+
+            <label className="inline-flex items-center gap-2 text-xs text-[#1C1C1E] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isSet}
+                onChange={(e) => setIsSet(e.target.checked)}
+                className="rounded"
+              />
+              <span>Conjunto (abaixo do banner de entrega)</span>
             </label>
           </div>
         </div>

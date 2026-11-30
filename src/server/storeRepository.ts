@@ -17,6 +17,7 @@ import type {
   Product,
   ProductCategory,
   ProductColorVariant,
+  ProductReview,
   ProductSizeMeasurement,
   SaleWebhookDeliveryRecord,
   StockMovement,
@@ -208,6 +209,35 @@ function mergeStorefrontConfig(raw: unknown): StorefrontConfig {
         .slice(0, 20);
       return cleaned.length > 0 ? cleaned : DEFAULT_STOREFRONT_CONFIG.paymentMethods!;
     })(),
+    deliveryInfoCard: {
+      enabled: obj.deliveryInfoCard?.enabled !== false,
+      title:
+        typeof obj.deliveryInfoCard?.title === 'string' && obj.deliveryInfoCard.title.trim()
+          ? obj.deliveryInfoCard.title.trim().slice(0, 120)
+          : DEFAULT_STOREFRONT_CONFIG.deliveryInfoCard!.title,
+      body:
+        typeof obj.deliveryInfoCard?.body === 'string' && obj.deliveryInfoCard.body.trim()
+          ? obj.deliveryInfoCard.body.trim().slice(0, 800)
+          : DEFAULT_STOREFRONT_CONFIG.deliveryInfoCard!.body,
+    },
+    policies: {
+      aboutTitle:
+        typeof obj.policies?.aboutTitle === 'string' && obj.policies.aboutTitle.trim()
+          ? obj.policies.aboutTitle.trim().slice(0, 120)
+          : DEFAULT_STOREFRONT_CONFIG.policies!.aboutTitle,
+      aboutBody:
+        typeof obj.policies?.aboutBody === 'string' && obj.policies.aboutBody.trim()
+          ? obj.policies.aboutBody.trim().slice(0, 1200)
+          : DEFAULT_STOREFRONT_CONFIG.policies!.aboutBody,
+      deliveryPolicy:
+        typeof obj.policies?.deliveryPolicy === 'string' && obj.policies.deliveryPolicy.trim()
+          ? obj.policies.deliveryPolicy.trim().slice(0, 1200)
+          : DEFAULT_STOREFRONT_CONFIG.policies!.deliveryPolicy,
+      returnPolicy:
+        typeof obj.policies?.returnPolicy === 'string' && obj.policies.returnPolicy.trim()
+          ? obj.policies.returnPolicy.trim().slice(0, 1200)
+          : DEFAULT_STOREFRONT_CONFIG.policies!.returnPolicy,
+    },
     guarantees:
       Array.isArray(obj.guarantees) && obj.guarantees.length > 0
         ? obj.guarantees
@@ -281,6 +311,18 @@ function mergeStorefrontConfigPatch(
     paymentMethods: Array.isArray(patch.paymentMethods)
       ? patch.paymentMethods
       : base.paymentMethods || DEFAULT_STOREFRONT_CONFIG.paymentMethods!,
+    deliveryInfoCard: patch.deliveryInfoCard
+      ? {
+          ...(base.deliveryInfoCard || DEFAULT_STOREFRONT_CONFIG.deliveryInfoCard!),
+          ...patch.deliveryInfoCard,
+        }
+      : base.deliveryInfoCard || DEFAULT_STOREFRONT_CONFIG.deliveryInfoCard!,
+    policies: patch.policies
+      ? {
+          ...(base.policies || DEFAULT_STOREFRONT_CONFIG.policies!),
+          ...patch.policies,
+        }
+      : base.policies || DEFAULT_STOREFRONT_CONFIG.policies!,
     newsletter: {
       ...base.newsletter,
       ...(patch.newsletter || {}),
@@ -306,6 +348,7 @@ const STORE_ANALYTICS_META_ID = '__lunora_analytics_events__';
 const STORE_ORDER_NOTIFICATIONS_META_ID = '__lunora_order_notifications__';
 const STORE_WEBHOOK_LOGS_META_ID = '__lunora_sale_webhooks__';
 const STORE_ORDER_PRICING_META_ID = '__lunora_order_pricing__';
+const STORE_PRODUCT_REVIEWS_META_ID = '__lunora_product_reviews__';
 
 interface OrderPricingMeta {
   subtotal: number;
@@ -339,7 +382,8 @@ function isMetaIntegrationId(id: unknown): boolean {
     id === STORE_ANALYTICS_META_ID ||
     id === STORE_ORDER_NOTIFICATIONS_META_ID ||
     id === STORE_WEBHOOK_LOGS_META_ID ||
-    id === STORE_ORDER_PRICING_META_ID
+    id === STORE_ORDER_PRICING_META_ID ||
+    id === STORE_PRODUCT_REVIEWS_META_ID
   );
 }
 
@@ -465,6 +509,71 @@ function normalizeOrderPricingMap(raw: unknown): Record<string, OrderPricingMeta
   return result;
 }
 
+function maskReviewerDisplayName(rawName: string): string {
+  const parts = String(rawName || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'Cliente Verificado';
+  if (parts.length === 1) return parts[0].slice(0, 24);
+  const first = parts[0].slice(0, 20);
+  const lastInitial = parts[parts.length - 1].charAt(0).toUpperCase();
+  return lastInitial ? `${first} ${lastInitial}.` : first;
+}
+
+function normalizeEmbeddedProductReview(item: unknown): ProductReview | null {
+  if (!item || typeof item !== 'object') return null;
+  const rec = item as Record<string, unknown>;
+  const id = String(rec.id || '').trim();
+  const productId = String(rec.productId || '').trim();
+  const orderId = String(rec.orderId || '').trim();
+  const comment = String(rec.comment || '').trim();
+  if (!id || !productId || !orderId || !comment) return null;
+  const rawRating = Number(rec.rating);
+  const rating = Number.isFinite(rawRating)
+    ? Math.max(1, Math.min(5, Math.round(rawRating)))
+    : 5;
+  const photos = Array.isArray(rec.photos)
+    ? rec.photos
+        .filter((p): p is string => typeof p === 'string')
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .slice(0, 4)
+    : [];
+  return {
+    id,
+    productId,
+    orderId,
+    authorName: String(rec.authorName || 'Cliente Verificado').slice(0, 40),
+    authorCity: rec.authorCity ? String(rec.authorCity).slice(0, 60) : undefined,
+    rating,
+    comment: comment.slice(0, 800),
+    photos,
+    verifiedPurchase: rec.verifiedPurchase !== false,
+    createdAt: String(rec.createdAt || new Date().toISOString()),
+  };
+}
+
+function applyReviewsToProducts(products: Product[], reviews: ProductReview[]): Product[] {
+  if (!reviews.length) return products;
+  const stats = new Map<string, { sum: number; count: number }>();
+  for (const r of reviews) {
+    const cur = stats.get(r.productId) || { sum: 0, count: 0 };
+    cur.sum += r.rating;
+    cur.count += 1;
+    stats.set(r.productId, cur);
+  }
+  return products.map((p) => {
+    const st = stats.get(p.id);
+    if (!st) return p;
+    return {
+      ...p,
+      rating: +(st.sum / st.count).toFixed(1),
+      reviewCount: st.count,
+    };
+  });
+}
+
 function extractIntegrationsAndConfig(rawIntegrations: unknown): {
   integrations: StoreSettings['integrations'];
   embeddedConfig: Partial<StorefrontConfig> | null;
@@ -473,6 +582,7 @@ function extractIntegrationsAndConfig(rawIntegrations: unknown): {
   embeddedNotifications: OrderNotificationRecord[];
   embeddedWebhooks: SaleWebhookDeliveryRecord[];
   embeddedOrderPricing: Record<string, OrderPricingMeta>;
+  embeddedReviews: ProductReview[];
 } {
   if (!Array.isArray(rawIntegrations)) {
     return {
@@ -483,6 +593,7 @@ function extractIntegrationsAndConfig(rawIntegrations: unknown): {
       embeddedNotifications: [],
       embeddedWebhooks: [],
       embeddedOrderPricing: {},
+      embeddedReviews: [],
     };
   }
   const integrations: StoreSettings['integrations'] = [];
@@ -492,6 +603,7 @@ function extractIntegrationsAndConfig(rawIntegrations: unknown): {
   let embeddedNotifications: OrderNotificationRecord[] = [];
   let embeddedWebhooks: SaleWebhookDeliveryRecord[] = [];
   let embeddedOrderPricing: Record<string, OrderPricingMeta> = {};
+  let embeddedReviews: ProductReview[] = [];
   for (const item of rawIntegrations) {
     if (item && typeof item === 'object') {
       const rec = item as Record<string, unknown>;
@@ -537,6 +649,14 @@ function extractIntegrationsAndConfig(rawIntegrations: unknown): {
         embeddedOrderPricing = normalizeOrderPricingMap(rec.pricing);
         continue;
       }
+      if (rec.id === STORE_PRODUCT_REVIEWS_META_ID) {
+        if (Array.isArray(rec.reviews)) {
+          embeddedReviews = rec.reviews
+            .map(normalizeEmbeddedProductReview)
+            .filter((r): r is ProductReview => r !== null);
+        }
+        continue;
+      }
       integrations.push(item as StoreSettings['integrations'][number]);
     }
   }
@@ -548,6 +668,7 @@ function extractIntegrationsAndConfig(rawIntegrations: unknown): {
     embeddedNotifications,
     embeddedWebhooks,
     embeddedOrderPricing,
+    embeddedReviews,
   };
 }
 
@@ -558,7 +679,8 @@ function packIntegrationsWithConfig(
   events: StoreAnalyticsEvent[] = [],
   notifications: OrderNotificationRecord[] = [],
   webhooks: SaleWebhookDeliveryRecord[] = [],
-  orderPricing: Record<string, OrderPricingMeta> = {}
+  orderPricing: Record<string, OrderPricingMeta> = {},
+  reviews: ProductReview[] = []
 ): unknown[] {
   const clean = visibleIntegrations.filter((i) => i && !isMetaIntegrationId(i.id));
   const packed: unknown[] = [...clean];
@@ -615,6 +737,15 @@ function packIntegrationsWithConfig(
       role: 'system',
       connected: false,
       pricing: Object.fromEntries(pricingEntries),
+    });
+  }
+  if (reviews.length > 0) {
+    packed.push({
+      id: STORE_PRODUCT_REVIEWS_META_ID,
+      name: 'product_reviews',
+      role: 'system',
+      connected: false,
+      reviews: reviews.slice(0, 400),
     });
   }
   return packed;
@@ -674,6 +805,7 @@ interface MemoryStore {
   orderNotifications: OrderNotificationRecord[];
   saleWebhooks: SaleWebhookDeliveryRecord[];
   orderPricing: Record<string, OrderPricingMeta>;
+  reviews: ProductReview[];
 }
 
 const memoryStore: MemoryStore = {
@@ -694,6 +826,7 @@ const memoryStore: MemoryStore = {
   orderNotifications: [],
   saleWebhooks: [],
   orderPricing: {},
+  reviews: [],
 };
 
 let cachedClient: SupabaseClient | null = null;
@@ -702,6 +835,7 @@ let hasAnalyticsTables = true;
 
 interface PublicStorePayload {
   products: Product[];
+  reviews: ProductReview[];
   settings: Pick<
     StoreSettings,
     'storeName' | 'currencySymbol' | 'freeShippingThreshold' | 'supportEmail' | 'storefrontConfig'
@@ -968,18 +1102,24 @@ function parseProductColors(raw: unknown): {
   colors: string[];
   colorVariants: ProductColorVariant[];
   sizeMeasurements: ProductSizeMeasurement[];
+  isSet: boolean;
 } {
   if (!Array.isArray(raw) || raw.length === 0) {
-    return { colors: ['Neutro'], colorVariants: [], sizeMeasurements: [] };
+    return { colors: ['Neutro'], colorVariants: [], sizeMeasurements: [], isSet: false };
   }
   const variants: ProductColorVariant[] = [];
   const names: string[] = [];
   let sizeMeasurements: ProductSizeMeasurement[] = [];
+  let isSet = false;
   for (const item of raw) {
     if (item && typeof item === 'object') {
       const rec = item as Record<string, unknown>;
       if (rec.__type === 'measurements') {
         sizeMeasurements = sanitizeSizeMeasurements(rec.items);
+        continue;
+      }
+      if (rec.__type === 'set_flag') {
+        isSet = Boolean(rec.isSet);
         continue;
       }
       if ('image' in item && 'name' in item) {
@@ -998,13 +1138,15 @@ function parseProductColors(raw: unknown): {
     colors: names.length > 0 ? names : ['Neutro'],
     colorVariants: variants,
     sizeMeasurements,
+    isSet,
   };
 }
 
 function serializeProductColorsPayload(
   colors: string[],
   colorVariants?: ProductColorVariant[],
-  sizeMeasurements?: ProductSizeMeasurement[]
+  sizeMeasurements?: ProductSizeMeasurement[],
+  isSet?: boolean
 ): unknown[] {
   const base: unknown[] =
     colorVariants && colorVariants.length > 0
@@ -1016,11 +1158,14 @@ function serializeProductColorsPayload(
   if (cleanMeasurements.length > 0) {
     base.push({ __type: 'measurements', items: cleanMeasurements });
   }
+  if (isSet) {
+    base.push({ __type: 'set_flag', isSet: true });
+  }
   return base;
 }
 
 function mapProductFromRow(row: Record<string, unknown>): Product {
-  const { colors, colorVariants, sizeMeasurements } = parseProductColors(row.colors);
+  const { colors, colorVariants, sizeMeasurements, isSet } = parseProductColors(row.colors);
   return {
     id: String(row.id),
     sku: String(row.sku),
@@ -1041,6 +1186,7 @@ function mapProductFromRow(row: Record<string, unknown>): Product {
     featured: Boolean(row.featured),
     isNew: Boolean(row.is_new),
     onSale: Boolean(row.on_sale),
+    isSet,
   };
 }
 
@@ -1048,7 +1194,8 @@ function mapProductToRow(p: Product) {
   const serializedColors = serializeProductColorsPayload(
     p.colors,
     p.colorVariants,
-    p.sizeMeasurements
+    p.sizeMeasurements,
+    Boolean(p.isSet)
   );
   return {
     id: p.id,
@@ -1176,6 +1323,7 @@ async function persistOrderPricingMeta(orderId: string, meta: OrderPricingMeta):
       embeddedNotifications,
       embeddedWebhooks,
       embeddedOrderPricing,
+      embeddedReviews,
     } = extractIntegrationsAndConfig(currentRow?.integrations);
 
     const nextPricing: Record<string, OrderPricingMeta> = {
@@ -1190,7 +1338,8 @@ async function persistOrderPricingMeta(orderId: string, meta: OrderPricingMeta):
       embeddedEvents,
       embeddedNotifications,
       embeddedWebhooks,
-      nextPricing
+      nextPricing,
+      embeddedReviews
     );
     await supabase.from('store_settings').update({ integrations: nextIntegrations }).eq('id', 1);
   } catch {
@@ -1552,8 +1701,20 @@ export async function getPublicStoreData(forceFresh = false): Promise<PublicStor
               storefrontConfig: memoryStore.settings.storefrontConfig,
             };
 
+        let resolvedReviews = memoryStore.reviews;
         if (settingsRow) {
-          const { integrations: cleanInt } = extractIntegrationsAndConfig(settingsRow.integrations);
+          const { integrations: cleanInt, embeddedReviews } = extractIntegrationsAndConfig(
+            settingsRow.integrations
+          );
+          const mergedReviewMap = new Map<string, ProductReview>();
+          for (const r of embeddedReviews) mergedReviewMap.set(r.id, r);
+          for (const r of memoryStore.reviews) {
+            if (!mergedReviewMap.has(r.id)) mergedReviewMap.set(r.id, r);
+          }
+          resolvedReviews = Array.from(mergedReviewMap.values()).sort((a, b) =>
+            b.createdAt.localeCompare(a.createdAt)
+          );
+          memoryStore.reviews = resolvedReviews;
           memoryStore.settings = {
             ...resolvedSettings,
             integrations: Array.isArray(settingsRow.integrations)
@@ -1562,8 +1723,14 @@ export async function getPublicStoreData(forceFresh = false): Promise<PublicStor
           };
         }
 
+        const mappedProducts = applyReviewsToProducts(
+          prodRes.data.map((r) => mapProductFromRow(r as Record<string, unknown>)),
+          resolvedReviews
+        );
+
         const payload: PublicStorePayload = {
-          products: prodRes.data.map((r) => mapProductFromRow(r as Record<string, unknown>)),
+          products: mappedProducts,
+          reviews: resolvedReviews,
           settings: {
             ...resolvedSettings,
             storefrontConfig: stripAdminOnlyStorefrontFields(resolvedSettings.storefrontConfig),
@@ -1576,7 +1743,8 @@ export async function getPublicStoreData(forceFresh = false): Promise<PublicStor
     }
 
     const fallback: PublicStorePayload = {
-      products: memoryStore.products,
+      products: applyReviewsToProducts(memoryStore.products, memoryStore.reviews),
+      reviews: memoryStore.reviews,
       settings: {
         storeName: memoryStore.settings.storeName,
         currencySymbol: memoryStore.settings.currencySymbol,
@@ -3147,7 +3315,8 @@ export async function updateProductInStore(id: string, updates: Partial<Product>
     if (
       updates.colorVariants !== undefined ||
       updates.colors !== undefined ||
-      updates.sizeMeasurements !== undefined
+      updates.sizeMeasurements !== undefined ||
+      updates.isSet !== undefined
     ) {
       const parsedExisting = parseProductColors(existing?.colors);
       let nextVariants = parsedExisting.colorVariants;
@@ -3175,10 +3344,14 @@ export async function updateProductInStore(id: string, updates: Partial<Product>
           ? updates.sizeMeasurements
           : parsedExisting.sizeMeasurements;
 
+      const nextIsSet =
+        updates.isSet !== undefined ? Boolean(updates.isSet) : parsedExisting.isSet;
+
       rowUpdates.colors = serializeProductColorsPayload(
         nextColors,
         nextVariants,
-        nextMeasurements
+        nextMeasurements,
+        nextIsSet
       );
     }
 
@@ -3433,6 +3606,7 @@ export async function updateSettingsInStore(
       embeddedNotifications: currentEmbeddedNotifications,
       embeddedWebhooks: currentEmbeddedWebhooks,
       embeddedOrderPricing: currentEmbeddedOrderPricing,
+      embeddedReviews: currentEmbeddedReviews,
     } = extractIntegrationsAndConfig(currentRow?.integrations);
     const currentStorefrontConfig =
       resolveStorefrontFromRow(currentRow) || memoryStore.settings.storefrontConfig;
@@ -3585,7 +3759,8 @@ export async function updateSettingsInStore(
           currentEmbeddedEvents,
           currentEmbeddedNotifications,
           currentEmbeddedWebhooks,
-          currentEmbeddedOrderPricing
+          currentEmbeddedOrderPricing,
+          currentEmbeddedReviews
         );
       }
       if (nextStorefrontConfig) {
@@ -3601,7 +3776,8 @@ export async function updateSettingsInStore(
           currentEmbeddedEvents,
           currentEmbeddedNotifications,
           currentEmbeddedWebhooks,
-          currentEmbeddedOrderPricing
+          currentEmbeddedOrderPricing,
+          currentEmbeddedReviews
         );
       }
     }
@@ -3647,7 +3823,8 @@ export async function updateSettingsInStore(
               currentEmbeddedEvents,
               currentEmbeddedNotifications,
               currentEmbeddedWebhooks,
-              currentEmbeddedOrderPricing
+              currentEmbeddedOrderPricing,
+              currentEmbeddedReviews
             );
             res = await supabase
               .from('store_settings')
@@ -3833,6 +4010,7 @@ async function syncEmbeddedCostsToSettings(
     embeddedNotifications,
     embeddedWebhooks,
     embeddedOrderPricing,
+    embeddedReviews,
   } = extractIntegrationsAndConfig(currentRow?.integrations);
 
   const nextCosts = updater(embeddedCosts);
@@ -3843,7 +4021,8 @@ async function syncEmbeddedCostsToSettings(
     embeddedEvents,
     embeddedNotifications,
     embeddedWebhooks,
-    embeddedOrderPricing
+    embeddedOrderPricing,
+    embeddedReviews
   );
 
   const { error } = await supabase
@@ -4077,6 +4256,7 @@ async function syncEmbeddedAnalyticsFallback(
     embeddedNotifications,
     embeddedWebhooks,
     embeddedOrderPricing,
+    embeddedReviews,
   } = extractIntegrationsAndConfig(currentRow?.integrations);
 
   const merged = [event, ...embeddedEvents.filter((e) => e.id !== event.id)].slice(0, 400);
@@ -4087,7 +4267,8 @@ async function syncEmbeddedAnalyticsFallback(
     merged,
     embeddedNotifications,
     embeddedWebhooks,
-    embeddedOrderPricing
+    embeddedOrderPricing,
+    embeddedReviews
   );
 
   const { error } = await supabase
@@ -4379,6 +4560,7 @@ export async function recordOrderNotificationInStore(
       embeddedNotifications,
       embeddedWebhooks,
       embeddedOrderPricing,
+      embeddedReviews,
     } = extractIntegrationsAndConfig(currentRow?.integrations);
 
     const merged = [
@@ -4393,7 +4575,8 @@ export async function recordOrderNotificationInStore(
       embeddedEvents,
       merged,
       embeddedWebhooks,
-      embeddedOrderPricing
+      embeddedOrderPricing,
+      embeddedReviews
     );
 
     await supabase.from('store_settings').update({ integrations: nextIntegrations }).eq('id', 1);
@@ -4455,6 +4638,7 @@ export async function recordSaleWebhookDeliveryInStore(
       embeddedNotifications,
       embeddedWebhooks,
       embeddedOrderPricing,
+      embeddedReviews,
     } = extractIntegrationsAndConfig(currentRow?.integrations);
 
     const merged = [
@@ -4469,7 +4653,8 @@ export async function recordSaleWebhookDeliveryInStore(
       embeddedEvents,
       embeddedNotifications,
       merged,
-      embeddedOrderPricing
+      embeddedOrderPricing,
+      embeddedReviews
     );
 
     await supabase.from('store_settings').update({ integrations: nextIntegrations }).eq('id', 1);
@@ -4510,6 +4695,7 @@ export interface PublicOrderTrackingResult {
   trackingCode: string;
   orderId: string;
   status: OrderStatus;
+  canReview: boolean;
   progressStep: number;
   totalSteps: number;
   createdAt: string;
@@ -4518,10 +4704,12 @@ export interface PublicOrderTrackingResult {
   total: number;
   currencySymbol: string;
   items: {
+    productId: string;
     name: string;
     size: string;
     quantity: number;
     unitPrice: number;
+    alreadyReviewed: boolean;
   }[];
 }
 
@@ -4535,6 +4723,7 @@ export async function trackOrderByCodeInStore(
 
   const publicData = await getPublicStoreData();
   const currencySymbol = publicData.settings.currencySymbol || 'Kz';
+  const existingReviews = publicData.reviews || memoryStore.reviews;
   const supabase = getSupabaseClient();
 
   if (supabase) {
@@ -4561,10 +4750,11 @@ export async function trackOrderByCodeInStore(
           itemsByOrder.set(orderId, list);
         });
 
-        const { embeddedOrderPricing } = extractIntegrationsAndConfig(
+        const { embeddedOrderPricing, embeddedReviews } = extractIntegrationsAndConfig(
           (setRes.data as Record<string, unknown> | null)?.integrations
         );
         const mergedPricing = { ...memoryStore.orderPricing, ...embeddedOrderPricing };
+        const reviewPool = embeddedReviews.length > 0 ? embeddedReviews : existingReviews;
 
         for (const row of ordRes.data) {
           const orderId = String(row.id);
@@ -4579,6 +4769,7 @@ export async function trackOrderByCodeInStore(
               trackingCode: trk,
               orderId: mapped.id,
               status: mapped.status,
+              canReview: mapped.status === 'Entregue',
               progressStep: mapped.progressStep,
               totalSteps: mapped.totalSteps,
               createdAt: mapped.createdAt,
@@ -4587,10 +4778,14 @@ export async function trackOrderByCodeInStore(
               total: mapped.total,
               currencySymbol,
               items: mapped.items.map((item) => ({
+                productId: item.productId,
                 name: item.name,
                 size: item.size,
                 quantity: item.quantity,
                 unitPrice: item.unitPrice,
+                alreadyReviewed: reviewPool.some(
+                  (rev) => rev.orderId === mapped.id && rev.productId === item.productId
+                ),
               })),
             };
           }
@@ -4613,6 +4808,7 @@ export async function trackOrderByCodeInStore(
         trackingCode: trk,
         orderId: order.id,
         status: order.status,
+        canReview: order.status === 'Entregue',
         progressStep: order.progressStep,
         totalSteps: order.totalSteps,
         createdAt: order.createdAt,
@@ -4621,14 +4817,217 @@ export async function trackOrderByCodeInStore(
         total: order.total,
         currencySymbol,
         items: order.items.map((item) => ({
+          productId: item.productId,
           name: item.name,
           size: item.size,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
+          alreadyReviewed: existingReviews.some(
+            (rev) => rev.orderId === order.id && rev.productId === item.productId
+          ),
         })),
       };
     }
   }
 
   return null;
+}
+
+export async function submitProductReviewInStore(input: {
+  trackingCode: string;
+  productId: string;
+  rating: number;
+  comment: string;
+  photos: string[];
+}): Promise<ProductReview> {
+  const normalizedCode = input.trackingCode.trim().replace(/^#/, '').toUpperCase().slice(0, 48);
+  if (normalizedCode.length < 4 || !/^[A-Z0-9-]+$/.test(normalizedCode)) {
+    throw new Error('Código de rastreio inválido.');
+  }
+
+  const productId = input.productId.trim().slice(0, 120);
+  if (!productId) {
+    throw new Error('Produto inválido para avaliação.');
+  }
+
+  const rating = Math.max(1, Math.min(5, Math.round(input.rating)));
+  const comment = input.comment.trim().slice(0, 800);
+  if (comment.length < 3) {
+    throw new Error('Escreva um depoimento com pelo menos 3 caracteres.');
+  }
+
+  const supabase = getSupabaseClient();
+  let matchedOrder: StoreOrder | null = null;
+
+  if (supabase) {
+    try {
+      await ensureSupabaseSeeded(supabase).catch(() => false);
+      const [ordRes, itemRes, setRes] = await Promise.all([
+        supabase.from('orders').select('*').order('created_at', { ascending: false }),
+        supabase.from('order_items').select('*'),
+        supabase.from('store_settings').select('integrations').eq('id', 1).maybeSingle(),
+      ]);
+
+      if (!ordRes.error && Array.isArray(ordRes.data)) {
+        const itemsByOrder = new Map<string, OrderItemSummary[]>();
+        (itemRes.data ?? []).forEach((row) => {
+          const orderId = String(row.order_id);
+          const list = itemsByOrder.get(orderId) ?? [];
+          list.push({
+            productId: row.product_id ? String(row.product_id) : '',
+            name: String(row.product_name),
+            size: String(row.size),
+            quantity: Number(row.quantity),
+            unitPrice: Number(row.unit_price),
+          });
+          itemsByOrder.set(orderId, list);
+        });
+        const { embeddedOrderPricing } = extractIntegrationsAndConfig(
+          (setRes.data as Record<string, unknown> | null)?.integrations
+        );
+        const mergedPricing = { ...memoryStore.orderPricing, ...embeddedOrderPricing };
+        for (const row of ordRes.data) {
+          const orderId = String(row.id);
+          const mapped = mapOrderFromRow(
+            row as Record<string, unknown>,
+            itemsByOrder.get(orderId),
+            mergedPricing[orderId]
+          );
+          const trk = (mapped.trackingCode || deriveFallbackTrackingCode(mapped.id)).toUpperCase();
+          if (trk === normalizedCode || mapped.id.toUpperCase() === normalizedCode) {
+            matchedOrder = mapped;
+            break;
+          }
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+
+  if (!matchedOrder) {
+    for (const order of memoryStore.orders) {
+      const trk = (
+        order.trackingCode ||
+        memoryStore.orderPricing[order.id]?.trackingCode ||
+        deriveFallbackTrackingCode(order.id)
+      ).toUpperCase();
+      if (trk === normalizedCode || order.id.toUpperCase() === normalizedCode) {
+        matchedOrder = order;
+        break;
+      }
+    }
+  }
+
+  if (!matchedOrder) {
+    throw new Error('Encomenda não encontrada para este código de rastreio.');
+  }
+
+  if (matchedOrder.status !== 'Entregue') {
+    throw new Error('Só é possível enviar depoimento após a encomenda ser marcada como Entregue.');
+  }
+
+  const containsProduct = matchedOrder.items.some((item) => item.productId === productId);
+  if (!containsProduct) {
+    throw new Error('Este artigo não pertence à encomenda indicada.');
+  }
+
+  let currentEmbeddedReviews: ProductReview[] = [];
+  let currentIntegrations: StoreSettings['integrations'] = [];
+  let currentEmbeddedConfig: Partial<StorefrontConfig> | null = null;
+  let currentEmbeddedCosts: StoreCost[] = [];
+  let currentEmbeddedEvents: StoreAnalyticsEvent[] = [];
+  let currentEmbeddedNotifications: OrderNotificationRecord[] = [];
+  let currentEmbeddedWebhooks: SaleWebhookDeliveryRecord[] = [];
+  let currentEmbeddedOrderPricing: Record<string, OrderPricingMeta> = {};
+
+  if (supabase) {
+    const { data: setRowData } = await supabase
+      .from('store_settings')
+      .select('integrations')
+      .eq('id', 1)
+      .maybeSingle();
+    const extracted = extractIntegrationsAndConfig(
+      (setRowData as Record<string, unknown> | null)?.integrations
+    );
+    currentIntegrations = extracted.integrations;
+    currentEmbeddedConfig = extracted.embeddedConfig;
+    currentEmbeddedCosts = extracted.embeddedCosts;
+    currentEmbeddedEvents = extracted.embeddedEvents;
+    currentEmbeddedNotifications = extracted.embeddedNotifications;
+    currentEmbeddedWebhooks = extracted.embeddedWebhooks;
+    currentEmbeddedOrderPricing = extracted.embeddedOrderPricing;
+    currentEmbeddedReviews = extracted.embeddedReviews;
+  }
+
+  const reviewPool =
+    currentEmbeddedReviews.length > 0 ? currentEmbeddedReviews : memoryStore.reviews;
+
+  if (
+    reviewPool.some(
+      (rev) => rev.orderId === matchedOrder!.id && rev.productId === productId
+    )
+  ) {
+    throw new Error('Já enviou um depoimento para este produto nesta encomenda.');
+  }
+
+  const rawPhotos = input.photos.slice(0, 4);
+  const persistedPhotos = supabase
+    ? (
+        await Promise.all(
+          rawPhotos.map((p) => persistImageAsset(supabase, p, 'products'))
+        )
+      ).filter(Boolean)
+    : rawPhotos;
+
+  const newReview: ProductReview = {
+    id: `rev-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    productId,
+    orderId: matchedOrder.id,
+    authorName: maskReviewerDisplayName(matchedOrder.customerName),
+    authorCity: matchedOrder.city?.trim() ? matchedOrder.city.trim().slice(0, 50) : undefined,
+    rating,
+    comment,
+    photos: persistedPhotos,
+    verifiedPurchase: true,
+    createdAt: new Date().toISOString().slice(0, 10),
+  };
+
+  const nextReviews = [newReview, ...reviewPool].slice(0, 400);
+  memoryStore.reviews = nextReviews;
+  memoryStore.products = applyReviewsToProducts(memoryStore.products, nextReviews);
+
+  if (supabase) {
+    const nextIntegrations = packIntegrationsWithConfig(
+      currentIntegrations,
+      currentEmbeddedConfig ? mergeStorefrontConfig(currentEmbeddedConfig) : null,
+      currentEmbeddedCosts,
+      currentEmbeddedEvents,
+      currentEmbeddedNotifications,
+      currentEmbeddedWebhooks,
+      currentEmbeddedOrderPricing,
+      nextReviews
+    );
+    const { error: saveErr } = await supabase
+      .from('store_settings')
+      .update({ integrations: nextIntegrations })
+      .eq('id', 1);
+    if (saveErr) {
+      throw new Error(`Não foi possível guardar o depoimento (${saveErr.message}).`);
+    }
+
+    const productReviews = nextReviews.filter((r) => r.productId === productId);
+    if (productReviews.length > 0) {
+      const avg = +(
+        productReviews.reduce((s, r) => s + r.rating, 0) / productReviews.length
+      ).toFixed(1);
+      await supabase
+        .from('products')
+        .update({ rating: avg, review_count: productReviews.length })
+        .eq('id', productId);
+    }
+  }
+
+  invalidatePublicStoreCache();
+  return newReview;
 }

@@ -5,6 +5,7 @@ import {
   PaymentMethod,
   Product,
   ProductCategory,
+  ProductReview,
   StockMovement,
   StoreCampaign,
   StoreCost,
@@ -34,6 +35,7 @@ const PUBLIC_STORE_CACHE_KEY = 'lunora_public_store_cache_v1';
 
 interface PublicStoreCacheSnapshot {
   products: Product[];
+  reviews?: ProductReview[];
   settings?: Partial<StoreSettings>;
   savedAt: number;
 }
@@ -52,10 +54,15 @@ function readCachedPublicStore(): PublicStoreCacheSnapshot | null {
   return null;
 }
 
-function writeCachedPublicStore(products: Product[], settings: Partial<StoreSettings>) {
+function writeCachedPublicStore(
+  products: Product[],
+  settings: Partial<StoreSettings>,
+  reviews: ProductReview[] = []
+) {
   try {
     const snapshot: PublicStoreCacheSnapshot = {
       products,
+      reviews,
       settings,
       savedAt: Date.now(),
     };
@@ -82,6 +89,7 @@ declare global {
   interface Window {
     __LUNORA_PREFETCH__?: Promise<{
       products?: Product[];
+      reviews?: ProductReview[];
       settings?: Partial<StoreSettings>;
     } | null>;
   }
@@ -124,6 +132,8 @@ export interface ManualOrderPayload {
 
 interface StoreContextValue {
   products: Product[];
+  reviews: ProductReview[];
+  refreshPublicStore: () => Promise<void>;
   customers: StoreCustomer[];
   orders: StoreOrder[];
   stockMovements: StockMovement[];
@@ -201,6 +211,7 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [initialCache] = useState<PublicStoreCacheSnapshot | null>(() => readCachedPublicStore());
   const [products, setProducts] = useState<Product[]>(() => initialCache?.products ?? []);
+  const [reviews, setReviews] = useState<ProductReview[]>(() => initialCache?.reviews ?? []);
   const [isStoreLoaded, setIsStoreLoaded] = useState<boolean>(() => Boolean(initialCache));
   const [customers, setCustomers] = useState<StoreCustomer[]>([]);
   const [orders, setOrders] = useState<StoreOrder[]>([]);
@@ -348,7 +359,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const fetchPublicStore = useCallback(async (usePrefetch = false) => {
     try {
-      let data: { products?: Product[]; settings?: Partial<StoreSettings> } | null = null;
+      let data: {
+        products?: Product[];
+        reviews?: ProductReview[];
+        settings?: Partial<StoreSettings>;
+      } | null = null;
       if (usePrefetch && window.__LUNORA_PREFETCH__) {
         const prefetched = await window.__LUNORA_PREFETCH__;
         window.__LUNORA_PREFETCH__ = undefined;
@@ -361,9 +376,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (!res.ok) return;
         data = await res.json();
       }
+      if (data && Array.isArray(data.reviews)) {
+        setReviews(data.reviews);
+      }
       if (data && Array.isArray(data.products)) {
         setProducts(data.products);
-        writeCachedPublicStore(data.products, data.settings || {});
+        writeCachedPublicStore(
+          data.products,
+          data.settings || {},
+          Array.isArray(data.reviews) ? data.reviews : []
+        );
       }
       if (data?.settings) {
         setSettings((prev) => ({ ...prev, ...data.settings }));
@@ -374,6 +396,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setIsStoreLoaded(true);
     }
   }, []);
+
+  const refreshPublicStore = useCallback(async () => {
+    await fetchPublicStore(false);
+  }, [fetchPublicStore]);
 
   const fetchAdminBundle = useCallback(async (token: string) => {
     const res = await fetch('/api/admin/dashboard', {
@@ -839,6 +865,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <StoreContext.Provider
       value={{
         products,
+        reviews,
+        refreshPublicStore,
         customers,
         orders,
         stockMovements,

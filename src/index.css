@@ -45,6 +45,18 @@
   animation: lunora-marquee 22s linear infinite;
 }
 
+.lunora-hero-marquee {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  will-change: transform;
+  animation: lunora-marquee 28s linear infinite;
+}
+
+.lunora-hero-marquee:hover {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

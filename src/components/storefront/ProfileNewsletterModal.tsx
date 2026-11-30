@@ -1,18 +1,40 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Mail, Package, Search, Truck, X } from 'lucide-react';
+import {
+  Camera,
+  CheckCircle2,
+  Mail,
+  MessageSquarePlus,
+  Package,
+  Search,
+  Star,
+  Trash2,
+  Truck,
+  X,
+} from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { OrderStatus } from '../../types/store';
 import { formatMoney } from '../../utils/currency';
+import { compressImageFileToDataUrl } from '../../utils/imageUpload';
 
 interface ProfileNewsletterModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+interface TrackingItemPayload {
+  productId: string;
+  name: string;
+  size: string;
+  quantity: number;
+  unitPrice: number;
+  alreadyReviewed?: boolean;
+}
+
 interface TrackingResultPayload {
   trackingCode: string;
   orderId: string;
   status: OrderStatus;
+  canReview?: boolean;
   progressStep: number;
   totalSteps: number;
   createdAt: string;
@@ -20,12 +42,7 @@ interface TrackingResultPayload {
   paymentMethod: string;
   total: number;
   currencySymbol: string;
-  items: {
-    name: string;
-    size: string;
-    quantity: number;
-    unitPrice: number;
-  }[];
+  items: TrackingItemPayload[];
 }
 
 const TRACKING_STEPS: { step: number; label: OrderStatus }[] = [
@@ -39,11 +56,23 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { submitProfileEmail, settings } = useStore();
+  const { submitProfileEmail, refreshPublicStore, settings } = useStore();
   const [trackingCode, setTrackingCode] = useState('');
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [trackingError, setTrackingError] = useState('');
   const [trackingResult, setTrackingResult] = useState<TrackingResultPayload | null>(null);
+
+  // Delivered order review composer state
+  const [reviewingProductId, setReviewingProductId] = useState<string | null>(null);
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewComment, setReviewComment] = useState<string>('');
+  const [reviewPhotos, setReviewPhotos] = useState<string[]>([]);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<{
+    type: 'ok' | 'err';
+    msg: string;
+  } | null>(null);
 
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -56,6 +85,12 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
       setTrackingLoading(false);
       setTrackingError('');
       setTrackingResult(null);
+      setReviewingProductId(null);
+      setReviewRating(5);
+      setReviewComment('');
+      setReviewPhotos([]);
+      setReviewSubmitting(false);
+      setReviewFeedback(null);
       setEmail('');
       setSubscribed(false);
       setError('');
@@ -78,6 +113,8 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
 
     setTrackingError('');
     setTrackingResult(null);
+    setReviewingProductId(null);
+    setReviewFeedback(null);
     setTrackingLoading(true);
     try {
       const res = await fetch(`/api/orders/track?code=${encodeURIComponent(cleaned)}`);
@@ -91,10 +128,116 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
         return;
       }
       setTrackingResult(data.tracking);
+      if (data.tracking.status === 'Entregue') {
+        const firstUnreviewed = data.tracking.items.find(
+          (i) => i.productId && !i.alreadyReviewed
+        );
+        if (firstUnreviewed) {
+          setReviewingProductId(firstUnreviewed.productId);
+        }
+      }
     } catch {
       setTrackingError('Não foi possível consultar o estado neste momento.');
     } finally {
       setTrackingLoading(false);
+    }
+  };
+
+  const handlePhotoFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!fileList.length) return;
+
+    const remainingSlots = Math.max(0, 4 - reviewPhotos.length);
+    if (remainingSlots === 0) {
+      setReviewFeedback({
+        type: 'err',
+        msg: 'Pode anexar no máximo 4 fotos por depoimento.',
+      });
+      return;
+    }
+
+    setUploadingPhotos(true);
+    setReviewFeedback(null);
+    try {
+      const compressed: string[] = [];
+      for (const file of fileList.slice(0, remainingSlots)) {
+        const url = await compressImageFileToDataUrl(file, 960, 0.78);
+        compressed.push(url);
+      }
+      setReviewPhotos((prev) => [...prev, ...compressed].slice(0, 4));
+    } catch (err) {
+      setReviewFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Erro ao processar a foto selecionada.',
+      });
+    } finally {
+      setUploadingPhotos(false);
+    }
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trackingResult || !reviewingProductId) return;
+    if (reviewComment.trim().length < 3) {
+      setReviewFeedback({
+        type: 'err',
+        msg: 'Escreva um pequeno depoimento sobre a sua experiência (mín. 3 caracteres).',
+      });
+      return;
+    }
+
+    setReviewSubmitting(true);
+    setReviewFeedback(null);
+    try {
+      const res = await fetch('/api/orders/track/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          trackingCode: trackingResult.trackingCode,
+          productId: reviewingProductId,
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+          photos: reviewPhotos,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setReviewFeedback({
+          type: 'err',
+          msg: data.error || 'Não foi possível enviar o seu depoimento.',
+        });
+        return;
+      }
+
+      setTrackingResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.map((item) =>
+                item.productId === reviewingProductId
+                  ? { ...item, alreadyReviewed: true }
+                  : item
+              ),
+            }
+          : prev
+      );
+      setReviewComment('');
+      setReviewPhotos([]);
+      setReviewRating(5);
+      setReviewingProductId(null);
+      setReviewFeedback({
+        type: 'ok',
+        msg: 'Obrigado! O seu depoimento com fotos e avaliação já está visível na página do produto.',
+      });
+      void refreshPublicStore();
+    } catch {
+      setReviewFeedback({
+        type: 'err',
+        msg: 'Erro de ligação ao enviar o depoimento.',
+      });
+    } finally {
+      setReviewSubmitting(false);
     }
   };
 
@@ -118,13 +261,15 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
     setError(result.error || 'Não foi possível concluir a subscrição.');
   };
 
+  const isDelivered = trackingResult?.status === 'Entregue';
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md bg-white rounded-[28px] p-6 sm:p-7 shadow-2xl border border-black/5 max-h-[90vh] overflow-y-auto space-y-6"
+        className="relative w-full max-w-lg bg-white rounded-[28px] p-6 sm:p-7 shadow-2xl border border-black/5 max-h-[90vh] overflow-y-auto space-y-6"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -136,7 +281,7 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
           <X className="w-4 h-4" />
         </button>
 
-        {/* Order Tracking Lookup */}
+        {/* Order Tracking Lookup + Delivered Review Submission */}
         <div className="space-y-3.5 pr-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#111111] text-white flex items-center justify-center shrink-0">
@@ -147,7 +292,7 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
                 Acompanhar Encomenda
               </h2>
               <p className="text-xs text-[#666666]">
-                Coloque o código de rastreio da factura para ver o estado do produto.
+                Coloque o código de rastreio da factura para ver o estado ou avaliar o produto entregue.
               </p>
             </div>
           </div>
@@ -181,7 +326,11 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-mono text-[#666666]">
-                    Rastreio: <span className="font-semibold text-[#111111]">{trackingResult.trackingCode}</span> · #{trackingResult.orderId}
+                    Rastreio:{' '}
+                    <span className="font-semibold text-[#111111]">
+                      {trackingResult.trackingCode}
+                    </span>{' '}
+                    · #{trackingResult.orderId}
                   </p>
                   <p className="text-[11px] text-[#777777]">
                     Registado em {trackingResult.createdAt} · {trackingResult.city}
@@ -230,30 +379,192 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
                 })}
               </div>
 
-              {/* Ordered Products & Status */}
+              {/* Ordered Products & Review Trigger when Delivered */}
               <div className="pt-2 border-t border-black/8 space-y-2">
                 <p className="text-[11px] font-semibold text-[#111111] flex items-center gap-1.5">
                   <Package className="w-3.5 h-3.5" />
                   <span>Produto(s) nesta encomenda</span>
                 </p>
-                <div className="space-y-1.5">
-                  {trackingResult.items.map((item, idx) => (
-                    <div
-                      key={`${item.name}-${idx}`}
-                      className="flex items-center justify-between gap-2 text-xs bg-white rounded-xl px-3 py-2 border border-black/5"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-medium text-[#111111] truncate">
-                          {item.quantity}x {item.name}
-                        </p>
-                        <p className="text-[10px] text-[#777777]">Tamanho: {item.size}</p>
+
+                <div className="space-y-2">
+                  {trackingResult.items.map((item, idx) => {
+                    const canItemReview = isDelivered && Boolean(item.productId) && !item.alreadyReviewed;
+                    const isSelectedForReview =
+                      canItemReview && reviewingProductId === item.productId;
+                    return (
+                      <div
+                        key={`${item.name}-${idx}`}
+                        className="bg-white rounded-xl p-3 border border-black/5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <p className="font-medium text-[#111111] truncate">
+                              {item.quantity}x {item.name}
+                            </p>
+                            <p className="text-[10px] text-[#777777]">Tamanho: {item.size}</p>
+                          </div>
+                          {item.alreadyReviewed ? (
+                            <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
+                              Depoimento enviado
+                            </span>
+                          ) : canItemReview ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewFeedback(null);
+                                setReviewingProductId(
+                                  isSelectedForReview ? null : item.productId
+                                );
+                              }}
+                              className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-1 rounded-full transition-colors cursor-pointer shrink-0 ${
+                                isSelectedForReview
+                                  ? 'bg-[#111111] text-white'
+                                  : 'bg-[#F3F3F3] text-[#111111] hover:bg-[#E5E5E5]'
+                              }`}
+                            >
+                              <MessageSquarePlus className="w-3 h-3" />
+                              <span>
+                                {isSelectedForReview ? 'Fechar formulário' : 'Enviar Depoimento'}
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F3F3F3] text-[#111111] shrink-0">
+                              {trackingResult.status}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Interactive Photo + Text Testimonial Composer (enabled only when Entregue) */}
+                        {isSelectedForReview && (
+                          <form
+                            onSubmit={handleSubmitReview}
+                            className="pt-2.5 border-t border-black/8 space-y-3"
+                          >
+                            <div>
+                              <p className="text-[11px] font-semibold text-[#111111] mb-1.5">
+                                A sua avaliação (estrelas)
+                              </p>
+                              <div className="flex items-center gap-1">
+                                {[1, 2, 3, 4, 5].map((starVal) => (
+                                  <button
+                                    key={starVal}
+                                    type="button"
+                                    onClick={() => setReviewRating(starVal)}
+                                    aria-label={`${starVal} estrelas`}
+                                    className="p-1 rounded-lg hover:bg-[#F3F3F3] transition-colors cursor-pointer"
+                                  >
+                                    <Star
+                                      className={`w-5 h-5 ${
+                                        starVal <= reviewRating
+                                          ? 'fill-[#F59E0B] text-[#F59E0B]'
+                                          : 'text-black/20'
+                                      }`}
+                                    />
+                                  </button>
+                                ))}
+                                <span className="ml-1.5 text-xs font-mono font-semibold text-[#111111] tabular-nums">
+                                  {reviewRating}.0 / 5.0
+                                </span>
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-[#111111] mb-1">
+                                Depoimento escrito
+                              </label>
+                              <textarea
+                                rows={3}
+                                maxLength={800}
+                                value={reviewComment}
+                                onChange={(e) => setReviewComment(e.target.value)}
+                                placeholder="Conte como foi o caimento, a qualidade do tecido e a entrega..."
+                                className="w-full rounded-xl border border-black/15 bg-[#FAFAF9] px-3 py-2 text-xs text-[#111111] placeholder:text-[#888888] focus:outline-none focus:border-[#111111]"
+                              />
+                            </div>
+
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-[#111111]">
+                                  Fotos do produto recebido (opcional, até 4)
+                                </span>
+                                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F3F3F3] hover:bg-[#E7E7E7] text-[11px] font-semibold text-[#111111] cursor-pointer">
+                                  <Camera className="w-3.5 h-3.5" />
+                                  <span>
+                                    {uploadingPhotos ? 'A carregar...' : 'Anexar Fotos'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    multiple
+                                    disabled={uploadingPhotos || reviewPhotos.length >= 4}
+                                    onChange={handlePhotoFilesChange}
+                                    className="hidden"
+                                  />
+                                </label>
+                              </div>
+
+                              {reviewPhotos.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {reviewPhotos.map((photo, pIdx) => (
+                                    <div
+                                      key={pIdx}
+                                      className="relative w-16 h-16 rounded-xl overflow-hidden border border-black/10 bg-[#F3F3F3]"
+                                    >
+                                      <img
+                                        src={photo}
+                                        alt={`Foto ${pIdx + 1}`}
+                                        className="w-full h-full object-cover"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setReviewPhotos((prev) =>
+                                            prev.filter((_, i) => i !== pIdx)
+                                          )
+                                        }
+                                        aria-label="Remover foto"
+                                        className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-red-600 cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <button
+                              type="submit"
+                              disabled={reviewSubmitting || uploadingPhotos}
+                              className="w-full h-10 rounded-full bg-[#111111] text-white text-xs font-semibold hover:bg-[#2A2A2A] disabled:opacity-55 transition-colors cursor-pointer"
+                            >
+                              {reviewSubmitting ? 'A publicar depoimento...' : 'Publicar Depoimento'}
+                            </button>
+                          </form>
+                        )}
                       </div>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F3F3F3] text-[#111111] shrink-0">
-                        {trackingResult.status}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
+
+                {reviewFeedback && (
+                  <p
+                    className={`text-xs px-3 py-2 rounded-xl ${
+                      reviewFeedback.type === 'ok'
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : 'bg-red-50 text-red-700 border border-red-200'
+                    }`}
+                  >
+                    {reviewFeedback.msg}
+                  </p>
+                )}
+
+                {!isDelivered && (
+                  <p className="text-[11px] text-[#666666] bg-white/80 rounded-xl px-3 py-2 border border-black/5">
+                    Assim que a sua encomenda mudar para o estado <strong>Entregue</strong>, poderá enviar aqui o seu depoimento em fotos e escrita.
+                  </p>
+                )}
+
                 <div className="flex items-center justify-between text-xs pt-1 text-[#555555]">
                   <span>{trackingResult.paymentMethod}</span>
                   <span className="font-mono font-semibold text-[#111111] tabular-nums">
@@ -331,4 +642,3 @@ export const ProfileNewsletterModal: React.FC<ProfileNewsletterModalProps> = ({
     </div>
   );
 };
-

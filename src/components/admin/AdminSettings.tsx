@@ -791,6 +791,193 @@ export const AdminSettings: React.FC = () => {
                 </div>
               </div>
 
+              {/* Editable Bottom Card: Pagamento na Entrega & Taxa de Entrega */}
+              {(() => {
+                const infoCard = {
+                  ...DEFAULT_STOREFRONT_CONFIG.deliveryInfoCard!,
+                  ...(sf.deliveryInfoCard || {}),
+                };
+                const policiesCfg = {
+                  ...DEFAULT_STOREFRONT_CONFIG.policies!,
+                  ...(sf.policies || {}),
+                };
+                return (
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-semibold text-[#1C1C1E]">
+                            Nota Final Curta (2 Linhas: Pagamento na Entrega & Taxa de Entrega)
+                          </p>
+                          <p className="text-[11px] text-[#555552]">
+                            Duas linhas curtas e diretas exibidas no final da loja, por baixo dos conjuntos e do banner de entrega.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSfDraft({
+                              ...sf,
+                              deliveryInfoCard: {
+                                ...infoCard,
+                                enabled: !infoCard.enabled,
+                              },
+                            })
+                          }
+                          className={`px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                            infoCard.enabled
+                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                              : 'bg-[#EFECE5] text-[#555552] hover:bg-[#E4DFD4]'
+                          }`}
+                        >
+                          {infoCard.enabled ? 'Visível na Loja' : 'Oculto'}
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#555552] mb-1">
+                          Linha 1 — Pagamento na Entrega
+                        </label>
+                        <input
+                          type="text"
+                          value={infoCard.title}
+                          maxLength={120}
+                          onChange={(e) =>
+                            updateSfDraft({
+                              ...sf,
+                              deliveryInfoCard: {
+                                ...infoCard,
+                                title: e.target.value,
+                              },
+                            })
+                          }
+                          placeholder="Pagamento na entrega: pague apenas ao receber a sua encomenda."
+                          className="w-full bg-white border border-black/15 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#1C1C1E]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#555552] mb-1">
+                          Linha 2 — Taxa de Entrega
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={160}
+                          value={infoCard.body}
+                          onChange={(e) =>
+                            updateSfDraft({
+                              ...sf,
+                              deliveryInfoCard: {
+                                ...infoCard,
+                                body: e.target.value,
+                              },
+                            })
+                          }
+                          placeholder="Taxa de entrega: calculada de forma transparente no resumo do saco."
+                          className="w-full bg-white border border-black/15 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#1C1C1E]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Editable 3-Bar Menu Drawer Policies (Sobre, Entrega & Devoluções) */}
+                    <div className="p-4 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-3">
+                      <div>
+                        <p className="text-xs font-semibold text-[#1C1C1E]">
+                          Menu Superior (3 Barras): Sobre & Políticas da Loja
+                        </p>
+                        <p className="text-[11px] text-[#555552]">
+                          Textos apresentados aos clientes ao abrir o menu de 3 barras junto à lupa de pesquisa.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#555552] mb-1">
+                          Título &ldquo;Sobre a Loja&rdquo;
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={policiesCfg.aboutTitle}
+                          onChange={(e) =>
+                            updateSfDraft({
+                              ...sf,
+                              policies: {
+                                ...policiesCfg,
+                                aboutTitle: e.target.value,
+                              },
+                            })
+                          }
+                          className="w-full bg-white border border-black/15 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#1C1C1E]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#555552] mb-1">
+                          Texto Sobre a Loja
+                        </label>
+                        <textarea
+                          rows={2}
+                          maxLength={1200}
+                          value={policiesCfg.aboutBody}
+                          onChange={(e) =>
+                            updateSfDraft({
+                              ...sf,
+                              policies: {
+                                ...policiesCfg,
+                                aboutBody: e.target.value,
+                              },
+                            })
+                          }
+                          className="w-full bg-white border border-black/15 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#1C1C1E]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#555552] mb-1">
+                          Políticas de Entrega
+                        </label>
+                        <textarea
+                          rows={2}
+                          maxLength={1200}
+                          value={policiesCfg.deliveryPolicy}
+                          onChange={(e) =>
+                            updateSfDraft({
+                              ...sf,
+                              policies: {
+                                ...policiesCfg,
+                                deliveryPolicy: e.target.value,
+                              },
+                            })
+                          }
+                          className="w-full bg-white border border-black/15 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#1C1C1E]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#555552] mb-1">
+                          Política de Trocas & Devoluções
+                        </label>
+                        <textarea
+                          rows={2}
+                          maxLength={1200}
+                          value={policiesCfg.returnPolicy}
+                          onChange={(e) =>
+                            updateSfDraft({
+                              ...sf,
+                              policies: {
+                                ...policiesCfg,
+                                returnPolicy: e.target.value,
+                              },
+                            })
+                          }
+                          className="w-full bg-white border border-black/15 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#1C1C1E]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div>
                 <label className="block text-xs font-medium text-[#555552] mb-1">
                   Descrição da Loja (sobre a marca — visível no rodapé e faturas)
@@ -1484,8 +1671,8 @@ export const AdminSettings: React.FC = () => {
                         </div>
 
                         <ImageField
-                          label="Fotografia do Banner Inferior"
-                          recommendedSize="900 × 1050 px (vertical 4:5 · mín. 700 × 820 px)"
+                          label="Fotografia do Banner Inferior (Pagamento na Entrega)"
+                          recommendedSize="1366 × 156 px · WEBP (proporção 8,76:1)"
                           value={slide.image}
                           allowEmpty
                           uploadFolder="banners"

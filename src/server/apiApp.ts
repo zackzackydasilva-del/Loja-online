@@ -20,6 +20,7 @@ import {
   getSaleWebhookDeliveriesInStore,
   resetDemoDataInStore,
   saveAdminPasswordHash,
+  submitProductReviewInStore,
   subscribeNewsletterInStore,
   toggleGoalInStore,
   trackOrderByCodeInStore,
@@ -229,6 +230,59 @@ app.get('/api/orders/track', async (req, res) => {
     res.json({ ok: true, tracking: result });
   } catch {
     res.status(500).json({ error: 'Não foi possível consultar o rastreio neste momento.' });
+  }
+});
+
+app.post('/api/orders/track/review', async (req, res) => {
+  try {
+    const body = req.body ?? {};
+    const trackingCode =
+      typeof body.trackingCode === 'string' ? body.trackingCode.trim().slice(0, 48) : '';
+    const productId =
+      typeof body.productId === 'string' ? body.productId.trim().slice(0, 120) : '';
+    const ratingNum = Number(body.rating);
+    const comment = typeof body.comment === 'string' ? body.comment.trim().slice(0, 800) : '';
+
+    if (!trackingCode || trackingCode.length < 4) {
+      res.status(400).json({ error: 'Informe um código de rastreio válido.' });
+      return;
+    }
+    if (!productId) {
+      res.status(400).json({ error: 'Selecione o produto da encomenda para avaliar.' });
+      return;
+    }
+    if (!Number.isFinite(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+      res.status(400).json({ error: 'A avaliação deve ser entre 1 e 5 estrelas.' });
+      return;
+    }
+    if (comment.length < 3) {
+      res.status(400).json({ error: 'Escreva um depoimento com pelo menos 3 caracteres.' });
+      return;
+    }
+
+    const rawPhotos = Array.isArray(body.photos) ? body.photos : [];
+    const safePhotos: string[] = [];
+    for (const item of rawPhotos.slice(0, 4)) {
+      if (typeof item === 'string' && isSafeAssetUrl(item)) {
+        const trimmed = item.trim();
+        if (trimmed.length <= 750_000) {
+          safePhotos.push(trimmed);
+        }
+      }
+    }
+
+    const review = await submitProductReviewInStore({
+      trackingCode,
+      productId,
+      rating: Math.round(ratingNum),
+      comment,
+      photos: safePhotos,
+    });
+    res.status(201).json({ ok: true, review });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Não foi possível enviar o seu depoimento.';
+    res.status(400).json({ error: message });
   }
 });
 
@@ -793,6 +847,7 @@ app.post('/api/admin/products', requireAdminAuth, async (req, res) => {
       featured: Boolean(body.featured ?? true),
       isNew: Boolean(body.isNew),
       onSale: Boolean(originalPrice),
+      isSet: Boolean(body.isSet),
     });
     res.status(201).json(created);
   } catch (err) {
@@ -849,6 +904,7 @@ app.patch('/api/admin/products/:id', requireAdminAuth, async (req, res) => {
     if (body.featured !== undefined) updates.featured = Boolean(body.featured);
     if (body.isNew !== undefined) updates.isNew = Boolean(body.isNew);
     if (body.onSale !== undefined) updates.onSale = Boolean(body.onSale);
+    if (body.isSet !== undefined) updates.isSet = Boolean(body.isSet);
 
     await updateProductInStore(req.params.id, updates);
     res.json({ ok: true });
@@ -1143,6 +1199,39 @@ app.patch('/api/admin/settings', requireAdminAuth, async (req, res) => {
           cleaned[0].enabled = true;
         }
         cfg.paymentMethods = cleaned;
+      }
+      if (cfg.deliveryInfoCard !== undefined && cfg.deliveryInfoCard && typeof cfg.deliveryInfoCard === 'object') {
+        cfg.deliveryInfoCard = {
+          enabled: cfg.deliveryInfoCard.enabled !== false,
+          title:
+            typeof cfg.deliveryInfoCard.title === 'string'
+              ? cfg.deliveryInfoCard.title.trim().slice(0, 120)
+              : '',
+          body:
+            typeof cfg.deliveryInfoCard.body === 'string'
+              ? cfg.deliveryInfoCard.body.trim().slice(0, 800)
+              : '',
+        };
+      }
+      if (cfg.policies !== undefined && cfg.policies && typeof cfg.policies === 'object') {
+        cfg.policies = {
+          aboutTitle:
+            typeof cfg.policies.aboutTitle === 'string'
+              ? cfg.policies.aboutTitle.trim().slice(0, 120)
+              : '',
+          aboutBody:
+            typeof cfg.policies.aboutBody === 'string'
+              ? cfg.policies.aboutBody.trim().slice(0, 1200)
+              : '',
+          deliveryPolicy:
+            typeof cfg.policies.deliveryPolicy === 'string'
+              ? cfg.policies.deliveryPolicy.trim().slice(0, 1200)
+              : '',
+          returnPolicy:
+            typeof cfg.policies.returnPolicy === 'string'
+              ? cfg.policies.returnPolicy.trim().slice(0, 1200)
+              : '',
+        };
       }
       if (cfg.saleWebhook !== undefined && cfg.saleWebhook && typeof cfg.saleWebhook === 'object') {
         const rawUrl =
