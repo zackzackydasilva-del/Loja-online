@@ -157,6 +157,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   const favoriteBadgeText = (
     cfg.favoriteBadge?.text ?? '31% OFF'
   ).trim();
+  const allProductsBadgeEnabled = cfg.allProductsBadge?.enabled !== false;
+  const allProductsBadgeText = (
+    cfg.allProductsBadge?.text ?? 'Semana da promoção'
+  ).trim();
   const promoTickerEnabled = cfg.promoTickerEnabled !== false;
   const promoTickerText =
     cfg.promoTickerText?.trim() ||
@@ -275,7 +279,15 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         </div>
 
         {/* Product Info & Price Bar cleanly BELOW the photo (never overlapping) */}
-        <div className="mt-auto space-y-2.5 text-center px-1">
+        <div className="mt-auto space-y-2 text-center px-1">
+          {allProductsBadgeEnabled && allProductsBadgeText && (
+            <div className="flex justify-center">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap">
+                {allProductsBadgeText}
+              </span>
+            </div>
+          )}
+
           <h3 className="text-[13px] sm:text-[15px] font-medium text-[#111111] leading-snug line-clamp-2 min-h-[2.4em] flex items-center justify-center">
             {product.name}
           </h3>

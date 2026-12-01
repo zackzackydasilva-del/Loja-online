@@ -19,6 +19,7 @@ import { AdminLayout, AdminTab } from './components/admin/AdminLayout';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { AdminOrders } from './components/admin/AdminOrders';
 import { AdminProducts } from './components/admin/AdminProducts';
+import { AdminReviews } from './components/admin/AdminReviews';
 import { AdminAnalytics } from './components/admin/AdminAnalytics';
 import { AdminCustomers } from './components/admin/AdminCustomers';
 import { AdminSettings } from './components/admin/AdminSettings';
@@ -252,6 +253,7 @@ const AppContent: React.FC = () => {
               }}
             />
           )}
+          {adminTab === 'reviews' && <AdminReviews searchFilter={adminSearch} />}
           {adminTab === 'analytics' && <AdminAnalytics />}
           {adminTab === 'realtime' && (
             <Suspense

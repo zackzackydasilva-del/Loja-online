@@ -138,6 +138,13 @@ function mergeStorefrontConfig(cfg?: Partial<StorefrontConfig>): StorefrontConfi
           ? cfg.favoriteBadge.text
           : DEFAULT_STOREFRONT_CONFIG.favoriteBadge!.text,
     },
+    allProductsBadge: {
+      enabled: cfg?.allProductsBadge?.enabled !== false,
+      text:
+        typeof cfg?.allProductsBadge?.text === 'string' && cfg.allProductsBadge.text.trim()
+          ? cfg.allProductsBadge.text
+          : DEFAULT_STOREFRONT_CONFIG.allProductsBadge!.text,
+    },
     promoTickerEnabled: cfg?.promoTickerEnabled !== false,
     promoTickerText:
       typeof cfg?.promoTickerText === 'string' && cfg.promoTickerText.trim()
@@ -2077,6 +2084,55 @@ export const AdminSettings: React.FC = () => {
                       })
                     }
                     placeholder="31% OFF"
+                    className="w-full bg-white border border-black/15 rounded-xl px-3 py-2 text-xs font-bold text-[#DC0000] uppercase focus:outline-none focus:border-[#1C1C1E]"
+                  />
+                </div>
+
+                {/* Editable All Products Promo Seal (Semana da promoção) */}
+                <div className="p-3.5 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-[#1C1C1E]">
+                        Selo Vermelho em Todos os Produtos
+                      </p>
+                      <p className="text-[11px] text-[#72726E]">
+                        Exibido em todos os artigos da loja (ex: Semana da promoção).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSfDraft({
+                          ...sf,
+                          allProductsBadge: {
+                            enabled: sf.allProductsBadge?.enabled === false,
+                            text: sf.allProductsBadge?.text || 'Semana da promoção',
+                          },
+                        })
+                      }
+                      className={`px-3 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                        sf.allProductsBadge?.enabled !== false
+                          ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                          : 'bg-[#EFECE5] text-[#555552] hover:bg-[#E4DFD4]'
+                      }`}
+                    >
+                      {sf.allProductsBadge?.enabled !== false ? 'Visível' : 'Oculto'}
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={48}
+                    value={sf.allProductsBadge?.text ?? 'Semana da promoção'}
+                    onChange={(e) =>
+                      updateSfDraft({
+                        ...sf,
+                        allProductsBadge: {
+                          enabled: sf.allProductsBadge?.enabled !== false,
+                          text: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Semana da promoção"
                     className="w-full bg-white border border-black/15 rounded-xl px-3 py-2 text-xs font-bold text-[#DC0000] uppercase focus:outline-none focus:border-[#1C1C1E]"
                   />
                 </div>

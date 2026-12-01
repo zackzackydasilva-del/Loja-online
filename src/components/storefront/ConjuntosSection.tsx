@@ -7,6 +7,12 @@ import { SafeImage } from '../SafeImage';
 export const ConjuntosSection: React.FC = () => {
   const { products, wishlist, toggleWishlist, setQuickViewProduct, settings } = useStore();
 
+  const cfg = settings.storefrontConfig;
+  const allProductsBadgeEnabled = cfg.allProductsBadge?.enabled !== false;
+  const allProductsBadgeText = (
+    cfg.allProductsBadge?.text ?? 'Semana da promoção'
+  ).trim();
+
   const conjuntos = useMemo(() => products.filter((p) => Boolean(p.isSet)), [products]);
 
   if (conjuntos.length === 0) return null;
@@ -74,7 +80,15 @@ export const ConjuntosSection: React.FC = () => {
                 />
               </div>
 
-              <div className="mt-auto space-y-2.5 text-center px-1">
+              <div className="mt-auto space-y-2 text-center px-1">
+                {allProductsBadgeEnabled && allProductsBadgeText && (
+                  <div className="flex justify-center">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap">
+                      {allProductsBadgeText}
+                    </span>
+                  </div>
+                )}
+
                 <h3 className="text-[13px] sm:text-[15px] font-medium text-[#111111] leading-snug line-clamp-2 min-h-[2.4em] flex items-center justify-center">
                   {product.name}
                 </h3>

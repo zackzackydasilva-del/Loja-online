@@ -182,6 +182,16 @@ interface StoreContextValue {
   addProduct: (product: Omit<Product, 'id' | 'rating' | 'reviewCount'>) => Promise<void>;
   updateProduct: (id: string, updates: Partial<Product>) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
+  createAdminReview: (payload: {
+    productId: string;
+    authorName: string;
+    authorCity?: string;
+    rating: number;
+    comment: string;
+    photos: string[];
+    verifiedPurchase?: boolean;
+  }) => Promise<ProductReview>;
+  deleteAdminReview: (reviewId: string) => Promise<void>;
   toggleGoal: (goalId: string) => Promise<void>;
   addGoal: (title: string) => Promise<void>;
   addTask: (title: string, dueDate: string, category: StoreTask['category']) => Promise<void>;
@@ -699,6 +709,42 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  const createAdminReview = async (payload: {
+    productId: string;
+    authorName: string;
+    authorCity?: string;
+    rating: number;
+    comment: string;
+    photos: string[];
+    verifiedPurchase?: boolean;
+  }): Promise<ProductReview> => {
+    const res = await authFetch('/api/admin/reviews', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      review?: ProductReview;
+      error?: string;
+    };
+    if (!res.ok || !data?.review) {
+      throw new Error(data?.error || 'Erro ao publicar depoimento.');
+    }
+    setReviews((prev) => [data.review!, ...prev.filter((r) => r.id !== data.review!.id)]);
+    await fetchPublicStore();
+    if (adminToken) await fetchAdminBundle(adminToken);
+    return data.review;
+  };
+
+  const deleteAdminReview = async (reviewId: string) => {
+    await authFetch(`/api/admin/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'DELETE',
+    });
+    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    await fetchPublicStore();
+    if (adminToken) await fetchAdminBundle(adminToken);
+  };
+
   const toggleGoal = async (goalId: string) => {
     const current = goals.find((g) => g.id === goalId);
     if (!current) return;
@@ -912,6 +958,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         addProduct,
         updateProduct,
         deleteProduct,
+        createAdminReview,
+        deleteAdminReview,
         toggleGoal,
         addGoal,
         addTask,

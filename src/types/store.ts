@@ -350,6 +350,10 @@ export interface StorefrontConfig {
     enabled: boolean;
     text: string;
   };
+  allProductsBadge?: {
+    enabled: boolean;
+    text: string;
+  };
   promoTickerEnabled?: boolean;
   promoTickerText?: string;
   catalogEyebrow: string;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronsRight } from 'lucide-react';
+import { ChevronsRight, Flame, Percent, Sparkles, Tag } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { SafeImage } from '../SafeImage';
 import { HeroSlideConfig, ProductCategory } from '../../types/store';
@@ -65,9 +65,46 @@ export const StorefrontHero: React.FC<StorefrontHeroProps> = ({ onShopNow }) => 
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_76%_42%,#3B3B40_0%,#151518_56%,#09090B_100%)]" />
         )}
 
+        {/* 2 Oblique Red Caution-Style Promotion Ribbons with Icons & Bold White Letters */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-[5] pointer-events-none overflow-hidden select-none"
+        >
+          {/* Oblique Ribbon 1 */}
+          <div className="absolute left-[44%] sm:left-[48%] lg:left-[50%] top-[24%] sm:top-[25%] w-[85%] sm:w-[70%] -rotate-[13deg] bg-[#DC0000]/95 border-y-2 border-white/90 py-1 sm:py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center gap-4 sm:gap-6 whitespace-nowrap overflow-hidden">
+            {[0, 1, 2, 3].map((i) => (
+              <span
+                key={`caution-1-${i}`}
+                className="inline-flex items-center gap-1.5 sm:gap-2 text-[9px] sm:text-xs lg:text-[13px] font-extrabold uppercase tracking-[0.14em] text-white shrink-0"
+              >
+                <Tag className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white shrink-0" strokeWidth={2.5} />
+                <span>PROMOÇÃO</span>
+                <Percent className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white shrink-0" strokeWidth={2.5} />
+                <span>31% OFF</span>
+                <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white shrink-0" strokeWidth={2.4} />
+              </span>
+            ))}
+          </div>
+
+          {/* Oblique Ribbon 2 (Intersecting Caution Tape Angle) */}
+          <div className="absolute left-[42%] sm:left-[46%] lg:left-[48%] bottom-[21%] sm:bottom-[23%] w-[88%] sm:w-[72%] rotate-[11deg] bg-[#B80000]/95 border-y-2 border-white/90 py-1 sm:py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center gap-4 sm:gap-6 whitespace-nowrap overflow-hidden">
+            {[0, 1, 2, 3].map((i) => (
+              <span
+                key={`caution-2-${i}`}
+                className="inline-flex items-center gap-1.5 sm:gap-2 text-[9px] sm:text-xs lg:text-[13px] font-extrabold uppercase tracking-[0.14em] text-white shrink-0"
+              >
+                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white shrink-0" strokeWidth={2.4} />
+                <span>SEMANA DA PROMOÇÃO</span>
+                <Tag className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white shrink-0" strokeWidth={2.5} />
+                <span>APROVEITE</span>
+              </span>
+            ))}
+          </div>
+        </div>
+
         {/* Left Copy & CTA (no overlapping mini thumbnails) */}
         <div className="relative z-10 max-w-[1360px] mx-auto h-full px-5 sm:px-8 lg:px-10 py-6 sm:py-8 lg:py-10 flex flex-col justify-between items-start">
-          <div className="max-w-[82%] sm:max-w-xl">
+          <div className="max-w-[78%] sm:max-w-lg lg:max-w-xl">
             <h1 className="text-[19px] sm:text-3xl lg:text-[36px] xl:text-[40px] font-semibold tracking-tight uppercase leading-[1.08] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
               {cfg.heroTitle}
             </h1>

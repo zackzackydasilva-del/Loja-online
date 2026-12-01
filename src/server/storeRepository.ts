@@ -245,6 +245,13 @@ function mergeStorefrontConfig(raw: unknown): StorefrontConfig {
           ? obj.favoriteBadge.text.trim().slice(0, 40)
           : DEFAULT_STOREFRONT_CONFIG.favoriteBadge!.text,
     },
+    allProductsBadge: {
+      enabled: obj.allProductsBadge?.enabled !== false,
+      text:
+        typeof obj.allProductsBadge?.text === 'string' && obj.allProductsBadge.text.trim()
+          ? obj.allProductsBadge.text.trim().slice(0, 48)
+          : DEFAULT_STOREFRONT_CONFIG.allProductsBadge!.text,
+    },
     promoTickerEnabled: obj.promoTickerEnabled !== false,
     promoTickerText:
       typeof obj.promoTickerText === 'string' && obj.promoTickerText.trim()
@@ -5042,4 +5049,196 @@ export async function submitProductReviewInStore(input: {
 
   invalidatePublicStoreCache();
   return newReview;
+}
+
+export async function createAdminProductReviewInStore(input: {
+  productId: string;
+  authorName: string;
+  authorCity?: string;
+  rating: number;
+  comment: string;
+  photos: string[];
+  verifiedPurchase?: boolean;
+}): Promise<ProductReview> {
+  const productId = input.productId.trim().slice(0, 120);
+  if (!productId) {
+    throw new Error('Selecione o produto para o depoimento.');
+  }
+  const authorName = input.authorName.trim().slice(0, 80);
+  if (authorName.length < 2) {
+    throw new Error('Informe o nome do cliente (mínimo 2 caracteres).');
+  }
+  const authorCity = input.authorCity?.trim() ? input.authorCity.trim().slice(0, 50) : undefined;
+  const rating = Math.max(1, Math.min(5, Math.round(input.rating)));
+  const comment = input.comment.trim().slice(0, 800);
+  if (comment.length < 3) {
+    throw new Error('Escreva um depoimento com pelo menos 3 caracteres.');
+  }
+
+  const supabase = getSupabaseClient();
+
+  let currentEmbeddedReviews: ProductReview[] = [];
+  let currentIntegrations: StoreSettings['integrations'] = [];
+  let currentEmbeddedConfig: Partial<StorefrontConfig> | null = null;
+  let currentEmbeddedCosts: StoreCost[] = [];
+  let currentEmbeddedEvents: StoreAnalyticsEvent[] = [];
+  let currentEmbeddedNotifications: OrderNotificationRecord[] = [];
+  let currentEmbeddedWebhooks: SaleWebhookDeliveryRecord[] = [];
+  let currentEmbeddedOrderPricing: Record<string, OrderPricingMeta> = {};
+
+  if (supabase) {
+    await ensureSupabaseSeeded(supabase).catch(() => false);
+    const [prodCheck, setRowRes] = await Promise.all([
+      supabase.from('products').select('id').eq('id', productId).maybeSingle(),
+      supabase.from('store_settings').select('integrations').eq('id', 1).maybeSingle(),
+    ]);
+    if (!prodCheck.data && !memoryStore.products.some((p) => p.id === productId)) {
+      throw new Error('Produto não encontrado no catálogo.');
+    }
+    const extracted = extractIntegrationsAndConfig(
+      (setRowRes.data as Record<string, unknown> | null)?.integrations
+    );
+    currentIntegrations = extracted.integrations;
+    currentEmbeddedConfig = extracted.embeddedConfig;
+    currentEmbeddedCosts = extracted.embeddedCosts;
+    currentEmbeddedEvents = extracted.embeddedEvents;
+    currentEmbeddedNotifications = extracted.embeddedNotifications;
+    currentEmbeddedWebhooks = extracted.embeddedWebhooks;
+    currentEmbeddedOrderPricing = extracted.embeddedOrderPricing;
+    currentEmbeddedReviews = extracted.embeddedReviews;
+  } else if (!memoryStore.products.some((p) => p.id === productId)) {
+    throw new Error('Produto não encontrado no catálogo.');
+  }
+
+  const reviewPool =
+    currentEmbeddedReviews.length > 0 ? currentEmbeddedReviews : memoryStore.reviews;
+
+  const rawPhotos = input.photos.slice(0, 4);
+  const persistedPhotos = supabase
+    ? (
+        await Promise.all(
+          rawPhotos.map((p) => persistImageAsset(supabase, p, 'products'))
+        )
+      ).filter(Boolean)
+    : rawPhotos;
+
+  const newReview: ProductReview = {
+    id: `rev-adm-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    productId,
+    orderId: 'GESTAO',
+    authorName,
+    ...(authorCity ? { authorCity } : {}),
+    rating,
+    comment,
+    photos: persistedPhotos,
+    verifiedPurchase: input.verifiedPurchase !== false,
+    createdAt: new Date().toISOString().slice(0, 10),
+  };
+
+  const nextReviews = [newReview, ...reviewPool].slice(0, 400);
+  memoryStore.reviews = nextReviews;
+  memoryStore.products = applyReviewsToProducts(memoryStore.products, nextReviews);
+
+  if (supabase) {
+    const nextIntegrations = packIntegrationsWithConfig(
+      currentIntegrations,
+      currentEmbeddedConfig ? mergeStorefrontConfig(currentEmbeddedConfig) : null,
+      currentEmbeddedCosts,
+      currentEmbeddedEvents,
+      currentEmbeddedNotifications,
+      currentEmbeddedWebhooks,
+      currentEmbeddedOrderPricing,
+      nextReviews
+    );
+    const { error: saveErr } = await supabase
+      .from('store_settings')
+      .update({ integrations: nextIntegrations })
+      .eq('id', 1);
+    if (saveErr) {
+      throw new Error(`Não foi possível guardar o depoimento (${saveErr.message}).`);
+    }
+
+    const productReviews = nextReviews.filter((r) => r.productId === productId);
+    if (productReviews.length > 0) {
+      const avg = +(
+        productReviews.reduce((s, r) => s + r.rating, 0) / productReviews.length
+      ).toFixed(1);
+      await supabase
+        .from('products')
+        .update({ rating: avg, review_count: productReviews.length })
+        .eq('id', productId);
+    }
+  }
+
+  invalidatePublicStoreCache();
+  return newReview;
+}
+
+export async function deleteAdminProductReviewInStore(reviewId: string): Promise<void> {
+  const cleanId = reviewId.trim();
+  if (!cleanId) {
+    throw new Error('ID de depoimento inválido.');
+  }
+
+  const supabase = getSupabaseClient();
+  let targetProductId: string | null = null;
+
+  if (supabase) {
+    const { data: setRowData } = await supabase
+      .from('store_settings')
+      .select('integrations')
+      .eq('id', 1)
+      .maybeSingle();
+    const extracted = extractIntegrationsAndConfig(
+      (setRowData as Record<string, unknown> | null)?.integrations
+    );
+    const basePool =
+      extracted.embeddedReviews.length > 0 ? extracted.embeddedReviews : memoryStore.reviews;
+    const existing = basePool.find((r) => r.id === cleanId);
+    targetProductId = existing?.productId || null;
+
+    const nextReviews = basePool.filter((r) => r.id !== cleanId);
+    memoryStore.reviews = memoryStore.reviews.filter((r) => r.id !== cleanId);
+    if (memoryStore.reviews.length === 0 && nextReviews.length > 0) {
+      memoryStore.reviews = nextReviews;
+    } else {
+      memoryStore.reviews = nextReviews;
+    }
+    memoryStore.products = applyReviewsToProducts(memoryStore.products, nextReviews);
+
+    const nextIntegrations = packIntegrationsWithConfig(
+      extracted.integrations,
+      extracted.embeddedConfig ? mergeStorefrontConfig(extracted.embeddedConfig) : null,
+      extracted.embeddedCosts,
+      extracted.embeddedEvents,
+      extracted.embeddedNotifications,
+      extracted.embeddedWebhooks,
+      extracted.embeddedOrderPricing,
+      nextReviews
+    );
+    const { error: saveErr } = await supabase
+      .from('store_settings')
+      .update({ integrations: nextIntegrations })
+      .eq('id', 1);
+    if (saveErr) {
+      throw new Error(`Não foi possível eliminar o depoimento (${saveErr.message}).`);
+    }
+
+    if (targetProductId) {
+      const remaining = nextReviews.filter((r) => r.productId === targetProductId);
+      const avg =
+        remaining.length > 0
+          ? +(remaining.reduce((s, r) => s + r.rating, 0) / remaining.length).toFixed(1)
+          : 5.0;
+      await supabase
+        .from('products')
+        .update({ rating: avg, review_count: remaining.length })
+        .eq('id', targetProductId);
+    }
+  } else {
+    memoryStore.reviews = memoryStore.reviews.filter((r) => r.id !== cleanId);
+    memoryStore.products = applyReviewsToProducts(memoryStore.products, memoryStore.reviews);
+  }
+
+  invalidatePublicStoreCache();
 }

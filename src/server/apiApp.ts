@@ -6,9 +6,11 @@ import {
   addGoalInStore,
   addTaskInStore,
   checkSupabaseTablesStatus,
+  createAdminProductReviewInStore,
   createManualOrderInStore,
   createOrderInStore,
   createProductInStore,
+  deleteAdminProductReviewInStore,
   deleteCostInStore,
   deleteOrderInStore,
   deleteProductInStore,
@@ -920,6 +922,72 @@ app.delete('/api/admin/products/:id', requireAdminAuth, async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Erro ao eliminar produto.';
+    res.status(400).json({ error: message });
+  }
+});
+
+app.post('/api/admin/reviews', requireAdminAuth, async (req, res) => {
+  try {
+    const body = req.body ?? {};
+    const productId =
+      typeof body.productId === 'string' ? body.productId.trim().slice(0, 120) : '';
+    const authorName =
+      typeof body.authorName === 'string' ? body.authorName.trim().slice(0, 80) : '';
+    const authorCity =
+      typeof body.authorCity === 'string' ? body.authorCity.trim().slice(0, 50) : '';
+    const ratingNum = Number(body.rating);
+    const comment = typeof body.comment === 'string' ? body.comment.trim().slice(0, 800) : '';
+
+    if (!productId) {
+      res.status(400).json({ error: 'Selecione o produto para o depoimento.' });
+      return;
+    }
+    if (authorName.length < 2) {
+      res.status(400).json({ error: 'Informe o nome do cliente (mínimo 2 caracteres).' });
+      return;
+    }
+    if (!Number.isFinite(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+      res.status(400).json({ error: 'A avaliação deve ser entre 1 e 5 estrelas.' });
+      return;
+    }
+    if (comment.length < 3) {
+      res.status(400).json({ error: 'Escreva um depoimento com pelo menos 3 caracteres.' });
+      return;
+    }
+
+    const rawPhotos = Array.isArray(body.photos) ? body.photos : [];
+    const safePhotos: string[] = [];
+    for (const item of rawPhotos.slice(0, 4)) {
+      if (typeof item === 'string' && isSafeAssetUrl(item)) {
+        const trimmed = item.trim();
+        if (trimmed.length <= 750_000) {
+          safePhotos.push(trimmed);
+        }
+      }
+    }
+
+    const review = await createAdminProductReviewInStore({
+      productId,
+      authorName,
+      ...(authorCity ? { authorCity } : {}),
+      rating: Math.round(ratingNum),
+      comment,
+      photos: safePhotos,
+      verifiedPurchase: body.verifiedPurchase !== false,
+    });
+    res.status(201).json({ ok: true, review });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erro ao criar depoimento.';
+    res.status(400).json({ error: message });
+  }
+});
+
+app.delete('/api/admin/reviews/:id', requireAdminAuth, async (req, res) => {
+  try {
+    await deleteAdminProductReviewInStore(req.params.id);
+    res.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erro ao eliminar depoimento.';
     res.status(400).json({ error: message });
   }
 });

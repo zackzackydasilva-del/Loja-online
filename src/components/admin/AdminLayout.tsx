@@ -10,6 +10,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  MessageSquareQuote,
   Package,
   Plus,
   Search,
@@ -36,6 +37,7 @@ export type AdminTab =
   | 'dashboard'
   | 'orders'
   | 'products'
+  | 'reviews'
   | 'analytics'
   | 'realtime'
   | 'customers'
@@ -54,6 +56,7 @@ const NAV_ITEMS: { id: AdminTab; label: string; icon: React.ComponentType<{ clas
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'orders', label: 'Encomendas', icon: ShoppingBag },
   { id: 'products', label: 'Catálogo', icon: Package },
+  { id: 'reviews', label: 'Depoimentos', icon: MessageSquareQuote },
   { id: 'analytics', label: 'Estatísticas', icon: BarChart3 },
   { id: 'realtime', label: 'Analítico', icon: Activity },
   { id: 'customers', label: 'Clientes', icon: Users },
@@ -194,6 +197,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     dashboard: settings.storefrontConfig?.adminGreeting?.trim() || 'Painel de Gestão',
     orders: 'Gestão de Encomendas',
     products: 'Catálogo & Inventário',
+    reviews: 'Depoimentos & Avaliações',
     analytics: 'Estatísticas da Loja',
     realtime: 'Analítico em Tempo Real',
     customers: 'Diretório de Clientes',

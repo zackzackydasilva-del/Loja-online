@@ -21,6 +21,7 @@ import { StorefrontBottomBanner } from './StorefrontBottomBanner';
 interface OtherProductCardProps {
   product: Product;
   currencySymbol: string;
+  promoBadgeText?: string;
   isWishlisted: boolean;
   onToggleWishlist: (id: string) => void;
   onOpenProduct: (product: Product) => void;
@@ -30,6 +31,7 @@ interface OtherProductCardProps {
 const OtherProductCard: React.FC<OtherProductCardProps> = ({
   product,
   currencySymbol,
+  promoBadgeText,
   isWishlisted,
   onToggleWishlist,
   onOpenProduct,
@@ -90,7 +92,15 @@ const OtherProductCard: React.FC<OtherProductCardProps> = ({
         />
       </div>
 
-      <div className="mt-auto space-y-2.5 text-center px-1">
+      <div className="mt-auto space-y-2 text-center px-1">
+        {promoBadgeText && (
+          <div className="flex justify-center">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap">
+              {promoBadgeText}
+            </span>
+          </div>
+        )}
+
         <h3 className="text-[13px] sm:text-[15px] font-medium text-[#111111] leading-snug line-clamp-2 min-h-[2.4em] flex items-center justify-center">
           {product.name}
         </h3>
@@ -872,6 +882,14 @@ export const ProductDetailModal: React.FC = () => {
                 key={other.id}
                 product={other}
                 currencySymbol={settings.currencySymbol}
+                promoBadgeText={
+                  settings.storefrontConfig.allProductsBadge?.enabled !== false
+                    ? (
+                        settings.storefrontConfig.allProductsBadge?.text ??
+                        'Semana da promoção'
+                      ).trim()
+                    : undefined
+                }
                 isWishlisted={wishlist.includes(other.id)}
                 onToggleWishlist={toggleWishlist}
                 onOpenProduct={(p) => setQuickViewProduct(p)}

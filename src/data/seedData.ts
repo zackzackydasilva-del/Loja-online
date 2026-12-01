@@ -200,6 +200,10 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     enabled: true,
     text: '31% OFF',
   },
+  allProductsBadge: {
+    enabled: true,
+    text: 'Semana da promoção',
+  },
   promoTickerEnabled: true,
   promoTickerText:
     'PROMOÇÃO DE NATAL & BLACK FRIDAY · 31% DE DESCONTO EM TODOS OS PRODUTOS',
