@@ -4,6 +4,7 @@ import { useStore } from '../../context/StoreContext';
 import { Product, ProductCategory } from '../../types/store';
 import { formatMoney } from '../../utils/currency';
 import { SafeImage } from '../SafeImage';
+import { DeliveryInfoCard } from './DeliveryInfoCard';
 
 interface ProductGridProps {
   wishlistOnly: boolean;
@@ -161,6 +162,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   const allProductsBadgeText = (
     cfg.allProductsBadge?.text ?? 'Semana da promoção'
   ).trim();
+  const allProductsDiscountEnabled = cfg.allProductsDiscountBadge?.enabled !== false;
+  const allProductsDiscountText = (
+    cfg.allProductsDiscountBadge?.text ?? '-31%'
+  ).trim();
   const promoTickerEnabled = cfg.promoTickerEnabled !== false;
   const promoTickerText =
     cfg.promoTickerText?.trim() ||
@@ -256,17 +261,33 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             />
           </button>
 
-          {showFavoriteBadge && favoriteBadgeEnabled && favoriteBadgeText ? (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-bold tracking-wide uppercase whitespace-nowrap shrink-0">
-              {favoriteBadgeText}
-            </span>
-          ) : outOfStock ? (
-            <span className="text-[11px] font-medium text-[#666666]">Esgotado</span>
-          ) : product.onSale ? (
-            <span className="text-[11px] font-semibold text-[#111111]">Saldos</span>
-          ) : (
-            <span className="text-[11px] text-[#777777]">{product.category}</span>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {outOfStock && (
+              <span className="text-[11px] font-medium text-[#666666]">Esgotado</span>
+            )}
+            {showFavoriteBadge &&
+              favoriteBadgeEnabled &&
+              favoriteBadgeText &&
+              favoriteBadgeText.toUpperCase() !== '31% OFF' &&
+              favoriteBadgeText.toUpperCase() !== allProductsDiscountText.toUpperCase() && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#111111] text-white text-[10px] font-bold tracking-wide uppercase whitespace-nowrap">
+                  {favoriteBadgeText}
+                </span>
+              )}
+            {allProductsDiscountEnabled && allProductsDiscountText ? (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[11px] sm:text-xs font-extrabold tracking-wide uppercase tabular-nums whitespace-nowrap">
+                {allProductsDiscountText}
+              </span>
+            ) : showFavoriteBadge && favoriteBadgeEnabled && favoriteBadgeText ? (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-bold tracking-wide uppercase whitespace-nowrap">
+                {favoriteBadgeText}
+              </span>
+            ) : !outOfStock && product.onSale ? (
+              <span className="text-[11px] font-semibold text-[#111111]">Saldos</span>
+            ) : !outOfStock ? (
+              <span className="text-[11px] text-[#777777]">{product.category}</span>
+            ) : null}
+          </div>
         </div>
 
         {/* Full Uncropped Product Image Area */}
@@ -423,6 +444,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       )}
 
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8 lg:space-y-10">
+      {/* CARTÃO DE PAGAMENTO NA ENTREGA & TAXA DE ENTREGA POR CIMA DA SESSÃO DESTAQUES */}
+      <DeliveryInfoCard contained />
+
       {/* CUSTOM VITRINE HIGHLIGHTS MARQUEE INTERATIVO (ROLA SEM PARAR, COM CONTROLO DE PARAR E ROLAR MANUALMENTE) */}
       {highlightsList.length > 0 && (
         <div className="space-y-3">

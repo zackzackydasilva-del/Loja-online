@@ -12,6 +12,10 @@ export const ConjuntosSection: React.FC = () => {
   const allProductsBadgeText = (
     cfg.allProductsBadge?.text ?? 'Semana da promoção'
   ).trim();
+  const allProductsDiscountEnabled = cfg.allProductsDiscountBadge?.enabled !== false;
+  const allProductsDiscountText = (
+    cfg.allProductsDiscountBadge?.text ?? '-31%'
+  ).trim();
 
   const conjuntos = useMemo(() => products.filter((p) => Boolean(p.isSet)), [products]);
 
@@ -63,13 +67,20 @@ export const ConjuntosSection: React.FC = () => {
                   />
                 </button>
 
-                {outOfStock ? (
-                  <span className="text-[11px] font-medium text-[#666666]">Esgotado</span>
-                ) : product.onSale ? (
-                  <span className="text-[11px] font-semibold text-[#111111]">Saldos</span>
-                ) : (
-                  <span className="text-[11px] text-[#777777]">Conjunto</span>
-                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {outOfStock && (
+                    <span className="text-[11px] font-medium text-[#666666]">Esgotado</span>
+                  )}
+                  {allProductsDiscountEnabled && allProductsDiscountText ? (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[11px] sm:text-xs font-extrabold tracking-wide uppercase tabular-nums whitespace-nowrap">
+                      {allProductsDiscountText}
+                    </span>
+                  ) : !outOfStock && product.onSale ? (
+                    <span className="text-[11px] font-semibold text-[#111111]">Saldos</span>
+                  ) : !outOfStock ? (
+                    <span className="text-[11px] text-[#777777]">Conjunto</span>
+                  ) : null}
+                </div>
               </div>
 
               <div className="w-full aspect-[3/4] rounded-[16px] overflow-hidden bg-white p-1.5 sm:p-2 mb-3.5 flex items-center justify-center">

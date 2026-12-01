@@ -234,7 +234,10 @@ function mergeStorefrontConfig(raw: unknown): StorefrontConfig {
           ? obj.policies.deliveryPolicy.trim().slice(0, 1200)
           : DEFAULT_STOREFRONT_CONFIG.policies!.deliveryPolicy,
       returnPolicy:
-        typeof obj.policies?.returnPolicy === 'string' && obj.policies.returnPolicy.trim()
+        typeof obj.policies?.returnPolicy === 'string' &&
+        obj.policies.returnPolicy.trim() &&
+        obj.policies.returnPolicy.trim() !==
+          'Trocas e devoluções simples até 30 dias após a receção da encomenda, mediante apresentação da fatura e com o artigo nas condições originais com etiqueta.'
           ? obj.policies.returnPolicy.trim().slice(0, 1200)
           : DEFAULT_STOREFRONT_CONFIG.policies!.returnPolicy,
     },
@@ -251,6 +254,14 @@ function mergeStorefrontConfig(raw: unknown): StorefrontConfig {
         typeof obj.allProductsBadge?.text === 'string' && obj.allProductsBadge.text.trim()
           ? obj.allProductsBadge.text.trim().slice(0, 48)
           : DEFAULT_STOREFRONT_CONFIG.allProductsBadge!.text,
+    },
+    allProductsDiscountBadge: {
+      enabled: obj.allProductsDiscountBadge?.enabled !== false,
+      text:
+        typeof obj.allProductsDiscountBadge?.text === 'string' &&
+        obj.allProductsDiscountBadge.text.trim()
+          ? obj.allProductsDiscountBadge.text.trim().slice(0, 24)
+          : DEFAULT_STOREFRONT_CONFIG.allProductsDiscountBadge!.text,
     },
     promoTickerEnabled: obj.promoTickerEnabled !== false,
     promoTickerText:

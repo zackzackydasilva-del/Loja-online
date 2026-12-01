@@ -145,6 +145,14 @@ function mergeStorefrontConfig(cfg?: Partial<StorefrontConfig>): StorefrontConfi
           ? cfg.allProductsBadge.text
           : DEFAULT_STOREFRONT_CONFIG.allProductsBadge!.text,
     },
+    allProductsDiscountBadge: {
+      enabled: cfg?.allProductsDiscountBadge?.enabled !== false,
+      text:
+        typeof cfg?.allProductsDiscountBadge?.text === 'string' &&
+        cfg.allProductsDiscountBadge.text.trim()
+          ? cfg.allProductsDiscountBadge.text
+          : DEFAULT_STOREFRONT_CONFIG.allProductsDiscountBadge!.text,
+    },
     promoTickerEnabled: cfg?.promoTickerEnabled !== false,
     promoTickerText:
       typeof cfg?.promoTickerText === 'string' && cfg.promoTickerText.trim()
@@ -816,9 +824,17 @@ export const AdminSettings: React.FC = () => {
                   ...DEFAULT_STOREFRONT_CONFIG.deliveryInfoCard!,
                   ...(sf.deliveryInfoCard || {}),
                 };
-                const policiesCfg = {
+                const rawPolicies = {
                   ...DEFAULT_STOREFRONT_CONFIG.policies!,
                   ...(sf.policies || {}),
+                };
+                const policiesCfg = {
+                  ...rawPolicies,
+                  returnPolicy:
+                    rawPolicies.returnPolicy.trim() ===
+                    'Trocas e devoluções simples até 30 dias após a receção da encomenda, mediante apresentação da fatura e com o artigo nas condições originais com etiqueta.'
+                      ? DEFAULT_STOREFRONT_CONFIG.policies!.returnPolicy
+                      : rawPolicies.returnPolicy,
                 };
                 return (
                   <div className="space-y-4">
@@ -826,10 +842,10 @@ export const AdminSettings: React.FC = () => {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <p className="text-xs font-semibold text-[#1C1C1E]">
-                            Nota Final Curta (2 Linhas: Pagamento na Entrega & Taxa de Entrega)
+                            Cartão de Pagamento na Entrega & Taxa de Entrega (2 Linhas)
                           </p>
                           <p className="text-[11px] text-[#555552]">
-                            Duas linhas curtas e diretas exibidas no final da loja, por baixo dos conjuntos e do banner de entrega.
+                            Duas linhas curtas e diretas exibidas na loja por cima da secção Destaques.
                           </p>
                         </div>
                         <button
@@ -974,7 +990,7 @@ export const AdminSettings: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-medium text-[#555552] mb-1">
-                          Política de Trocas & Devoluções
+                          Política de Devolução
                         </label>
                         <textarea
                           rows={2}
@@ -2133,6 +2149,55 @@ export const AdminSettings: React.FC = () => {
                       })
                     }
                     placeholder="Semana da promoção"
+                    className="w-full bg-white border border-black/15 rounded-xl px-3 py-2 text-xs font-bold text-[#DC0000] uppercase focus:outline-none focus:border-[#1C1C1E]"
+                  />
+                </div>
+
+                {/* Editable All Products Discount Badge (-31%) */}
+                <div className="p-3.5 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-[#1C1C1E]">
+                        Etiqueta de Desconto em Todos os Produtos
+                      </p>
+                      <p className="text-[11px] text-[#72726E]">
+                        Mostrada em todos os cartões e páginas de produto (ex: -31%).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSfDraft({
+                          ...sf,
+                          allProductsDiscountBadge: {
+                            enabled: sf.allProductsDiscountBadge?.enabled === false,
+                            text: sf.allProductsDiscountBadge?.text || '-31%',
+                          },
+                        })
+                      }
+                      className={`px-3 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                        sf.allProductsDiscountBadge?.enabled !== false
+                          ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                          : 'bg-[#EFECE5] text-[#555552] hover:bg-[#E4DFD4]'
+                      }`}
+                    >
+                      {sf.allProductsDiscountBadge?.enabled !== false ? 'Visível' : 'Oculto'}
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={sf.allProductsDiscountBadge?.text ?? '-31%'}
+                    onChange={(e) =>
+                      updateSfDraft({
+                        ...sf,
+                        allProductsDiscountBadge: {
+                          enabled: sf.allProductsDiscountBadge?.enabled !== false,
+                          text: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="-31%"
                     className="w-full bg-white border border-black/15 rounded-xl px-3 py-2 text-xs font-bold text-[#DC0000] uppercase focus:outline-none focus:border-[#1C1C1E]"
                   />
                 </div>

@@ -14,6 +14,7 @@ import {
 import { useStore } from '../../context/StoreContext';
 import { Product, ProductColorVariant } from '../../types/store';
 import { formatMoney } from '../../utils/currency';
+import { buildProductUrl, copyTextToClipboard } from '../../utils/categoryLinks';
 import { reportVisitorStage } from '../../utils/storeTracker';
 import { SafeImage } from '../SafeImage';
 import { StorefrontBottomBanner } from './StorefrontBottomBanner';
@@ -22,6 +23,7 @@ interface OtherProductCardProps {
   product: Product;
   currencySymbol: string;
   promoBadgeText?: string;
+  discountBadgeText?: string;
   isWishlisted: boolean;
   onToggleWishlist: (id: string) => void;
   onOpenProduct: (product: Product) => void;
@@ -32,6 +34,7 @@ const OtherProductCard: React.FC<OtherProductCardProps> = ({
   product,
   currencySymbol,
   promoBadgeText,
+  discountBadgeText,
   isWishlisted,
   onToggleWishlist,
   onOpenProduct,
@@ -75,13 +78,20 @@ const OtherProductCard: React.FC<OtherProductCardProps> = ({
           />
         </button>
 
-        {outOfStock ? (
-          <span className="text-[11px] font-medium text-[#666666]">Esgotado</span>
-        ) : product.onSale ? (
-          <span className="text-[11px] font-semibold text-[#111111]">Saldos</span>
-        ) : (
-          <span className="text-[11px] text-[#777777]">{product.category}</span>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {outOfStock && (
+            <span className="text-[11px] font-medium text-[#666666]">Esgotado</span>
+          )}
+          {discountBadgeText ? (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[11px] sm:text-xs font-extrabold tracking-wide uppercase tabular-nums whitespace-nowrap">
+              {discountBadgeText}
+            </span>
+          ) : !outOfStock && product.onSale ? (
+            <span className="text-[11px] font-semibold text-[#111111]">Saldos</span>
+          ) : !outOfStock ? (
+            <span className="text-[11px] text-[#777777]">{product.category}</span>
+          ) : null}
+        </div>
       </div>
 
       <div className="w-full aspect-[3/4] rounded-[16px] overflow-hidden bg-white p-1.5 sm:p-2 mb-3 flex items-center justify-center">
@@ -290,6 +300,7 @@ export const ProductDetailModal: React.FC = () => {
     : 0;
 
   const handleShare = async () => {
+    const productUrl = buildProductUrl(quickViewProduct.id);
     const shareText = `${quickViewProduct.name} — ${formatMoney(
       quickViewProduct.price,
       settings.currencySymbol
@@ -299,16 +310,15 @@ export const ProductDetailModal: React.FC = () => {
         await navigator.share({
           title: quickViewProduct.name,
           text: shareText,
-          url: window.location.href,
+          url: productUrl,
         });
         return;
       }
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(`${shareText} (${window.location.href})`);
-      }
+      await copyTextToClipboard(`${shareText} (${productUrl})`);
       setCopiedShare(true);
       setTimeout(() => setCopiedShare(false), 2000);
     } catch {
+      await copyTextToClipboard(productUrl);
       setCopiedShare(true);
       setTimeout(() => setCopiedShare(false), 2000);
     }
@@ -413,6 +423,22 @@ export const ProductDetailModal: React.FC = () => {
           <div className="md:col-span-6 lg:col-span-5 bg-white pt-1 md:pt-2">
             {/* Highlight Badges */}
             <div className="flex flex-wrap items-center gap-2 mb-3.5">
+              {settings.storefrontConfig.allProductsDiscountBadge?.enabled !== false &&
+                (settings.storefrontConfig.allProductsDiscountBadge?.text ?? '-31%').trim() && (
+                  <span className="px-3 py-1 rounded-md bg-[#DC0000] text-white text-xs font-extrabold uppercase tracking-wide leading-none tabular-nums">
+                    {(settings.storefrontConfig.allProductsDiscountBadge?.text ?? '-31%').trim()}
+                  </span>
+                )}
+              {settings.storefrontConfig.allProductsBadge?.enabled !== false &&
+                (
+                  settings.storefrontConfig.allProductsBadge?.text ?? 'Semana da promoção'
+                ).trim() && (
+                  <span className="px-3 py-1 rounded-md bg-[#DC0000] text-white text-[11px] font-extrabold uppercase tracking-wider leading-none">
+                    {(
+                      settings.storefrontConfig.allProductsBadge?.text ?? 'Semana da promoção'
+                    ).trim()}
+                  </span>
+                )}
               {(quickViewProduct.isNew || !hasDiscount) && (
                 <span className="px-3 py-1 rounded-full bg-[#FF9F5A] text-[#111111] text-[11px] font-medium leading-none">
                   {quickViewProduct.isNew ? 'Novo' : quickViewProduct.category}
@@ -681,6 +707,14 @@ export const ProductDetailModal: React.FC = () => {
                 {outOfStock ? 'Sem stock' : `${quickViewProduct.stock} unidades disponíveis`}
               </span>
             </div>
+            <p className="mt-2 rounded-xl bg-[#F6F6F4] border border-black/6 px-3 py-2 text-[11px] text-[#444444] leading-snug">
+              <strong className="text-[#111111]">Devolução:</strong>{' '}
+              {settings.storefrontConfig.policies?.returnPolicy?.trim() &&
+              settings.storefrontConfig.policies.returnPolicy.trim() !==
+                'Trocas e devoluções simples até 30 dias após a receção da encomenda, mediante apresentação da fatura e com o artigo nas condições originais com etiqueta.'
+                ? settings.storefrontConfig.policies.returnPolicy.trim()
+                : 'Escolha com atenção porque não aceitamos devolução por erro de escolha do cliente.'}
+            </p>
           </div>
         </div>
       </main>
@@ -887,6 +921,13 @@ export const ProductDetailModal: React.FC = () => {
                     ? (
                         settings.storefrontConfig.allProductsBadge?.text ??
                         'Semana da promoção'
+                      ).trim()
+                    : undefined
+                }
+                discountBadgeText={
+                  settings.storefrontConfig.allProductsDiscountBadge?.enabled !== false
+                    ? (
+                        settings.storefrontConfig.allProductsDiscountBadge?.text ?? '-31%'
                       ).trim()
                     : undefined
                 }

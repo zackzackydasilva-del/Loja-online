@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Edit2, Plus, Star, Trash2 } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, Edit2, Link2, Plus, Star, Trash2 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { Product } from '../../types/store';
 import { formatMoney } from '../../utils/currency';
+import { buildProductUrl, copyTextToClipboard } from '../../utils/categoryLinks';
 import { SafeImage } from '../SafeImage';
 
 interface AdminProductsProps {
@@ -19,6 +20,18 @@ export const AdminProducts: React.FC<AdminProductsProps> = ({
   const { products, stockMovements, updateProduct, deleteProduct, settings } = useStore();
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
+
+  const handleCopyProductLink = async (productId: string) => {
+    const url = buildProductUrl(productId);
+    const copied = await copyTextToClipboard(url);
+    if (copied) {
+      setCopiedLinkId(productId);
+      window.setTimeout(() => {
+        setCopiedLinkId((cur) => (cur === productId ? null : cur));
+      }, 2200);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = searchFilter.trim().toLowerCase();
@@ -196,6 +209,29 @@ export const AdminProducts: React.FC<AdminProductsProps> = ({
                           </div>
                         ) : (
                           <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyProductLink(product.id)}
+                              title="Copiar link da página do produto"
+                              aria-label={`Copiar link de ${product.name}`}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-colors cursor-pointer ${
+                                copiedLinkId === product.id
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-[#F2F1EE] hover:bg-[#E5E4DF] text-[#1C1C1E]'
+                              }`}
+                            >
+                              {copiedLinkId === product.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>Copiado</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Link2 className="w-3.5 h-3.5" />
+                                  <span className="hidden sm:inline">Copiar Link</span>
+                                </>
+                              )}
+                            </button>
                             <button
                               type="button"
                               onClick={() => onEditProduct(product)}

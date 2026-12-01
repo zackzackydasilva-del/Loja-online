@@ -65,9 +65,17 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
     'Pagamento feito apenas na entrega · Pague apenas quando receber a sua encomenda';
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  const policies = {
+  const rawPolicies = {
     ...DEFAULT_STOREFRONT_CONFIG.policies!,
     ...(cfg.policies || {}),
+  };
+  const policies = {
+    ...rawPolicies,
+    returnPolicy:
+      rawPolicies.returnPolicy.trim() ===
+      'Trocas e devoluções simples até 30 dias após a receção da encomenda, mediante apresentação da fatura e com o artigo nas condições originais com etiqueta.'
+        ? DEFAULT_STOREFRONT_CONFIG.policies!.returnPolicy
+        : rawPolicies.returnPolicy,
   };
 
   const shippingFee = typeof cfg.shippingFee === 'number' ? cfg.shippingFee : 0;
@@ -512,7 +520,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
                 <div className="flex items-center gap-2 text-[#111111]">
                   <RefreshCw className="w-4 h-4 shrink-0" />
                   <h3 className="text-xs font-bold uppercase tracking-wide">
-                    Política de Trocas & Devoluções
+                    Política de Devolução
                   </h3>
                 </div>
                 <p className="text-xs text-[#444444] leading-relaxed whitespace-pre-line">

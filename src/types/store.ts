@@ -354,6 +354,10 @@ export interface StorefrontConfig {
     enabled: boolean;
     text: string;
   };
+  allProductsDiscountBadge?: {
+    enabled: boolean;
+    text: string;
+  };
   promoTickerEnabled?: boolean;
   promoTickerText?: string;
   catalogEyebrow: string;

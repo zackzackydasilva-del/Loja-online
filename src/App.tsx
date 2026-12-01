@@ -7,7 +7,6 @@ import { StorefrontHero } from './components/storefront/StorefrontHero';
 import { ProductGrid } from './components/storefront/ProductGrid';
 import { StorefrontBottomBanner } from './components/storefront/StorefrontBottomBanner';
 import { ConjuntosSection } from './components/storefront/ConjuntosSection';
-import { DeliveryInfoCard } from './components/storefront/DeliveryInfoCard';
 import { StorefrontFooter } from './components/storefront/StorefrontFooter';
 import { StorefrontBottomNav } from './components/storefront/StorefrontBottomNav';
 import { ProductDetailModal } from './components/storefront/ProductDetailModal';
@@ -317,7 +316,6 @@ const AppContent: React.FC = () => {
         />
         <StorefrontBottomBanner onShopNow={(cat) => navigateStoreSection('catalog', cat)} />
         <ConjuntosSection />
-        <DeliveryInfoCard />
       </main>
 
       <StorefrontFooter onNavigateCategory={(cat) => navigateStoreSection('catalog', cat)} />

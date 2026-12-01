@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Check, Copy, Plus, Trash2, X } from 'lucide-react';
 import { ASSETS, DEFAULT_PRODUCT_CATEGORIES } from '../../data/seedData';
 import { useStore } from '../../context/StoreContext';
 import {
@@ -8,6 +8,7 @@ import {
   ProductColorVariant,
   ProductSizeMeasurement,
 } from '../../types/store';
+import { buildProductUrl, copyTextToClipboard } from '../../utils/categoryLinks';
 import { ImageField } from './ImageField';
 
 interface ProductFormModalProps {
@@ -61,9 +62,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [isSet, setIsSet] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [copiedProductUrl, setCopiedProductUrl] = useState(false);
 
   useEffect(() => {
     setErrorMsg('');
+    setCopiedProductUrl(false);
     if (editingProduct) {
       setName(editingProduct.name);
       setSku(editingProduct.sku);
@@ -532,6 +535,50 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               Se desmarcar Destaques e Novidade, o produto aparece apenas no seu destaque/categoria própria (ou em Conjuntos) e não entra em &ldquo;Novidades &amp; Destaques&rdquo;.
             </p>
           </div>
+
+          {editingProduct && (
+            <div className="sm:col-span-2 p-3.5 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-[#1C1C1E]">
+                  Link da Página do Produto
+                </label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const url = buildProductUrl(editingProduct.id);
+                    if (await copyTextToClipboard(url)) {
+                      setCopiedProductUrl(true);
+                      window.setTimeout(() => setCopiedProductUrl(false), 2200);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                    copiedProductUrl
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-[#1C1C1E] text-white hover:bg-[#323235]'
+                  }`}
+                >
+                  {copiedProductUrl ? (
+                    <>
+                      <Check className="w-3 h-3" />
+                      <span>Link copiado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Copiar Link</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <input
+                type="text"
+                readOnly
+                value={buildProductUrl(editingProduct.id)}
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full bg-white border border-black/12 rounded-xl px-3 py-2 text-[11px] font-mono text-[#555552] focus:outline-none"
+              />
+            </div>
+          )}
         </div>
 
         {errorMsg && (

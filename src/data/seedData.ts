@@ -89,7 +89,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   ],
   heroTrustBadges: [
     { title: 'Envio Gratuito', subtitle: 'Acima de 50 000 Kz' },
-    { title: 'Trocas Fáceis', subtitle: 'Prazo de 30 dias' },
+    { title: 'Escolha com Atenção', subtitle: 'Sem devolução por erro de escolha' },
     { title: 'Pagamento Seguro', subtitle: '100% protegido' },
   ],
   categoryStripItems: [
@@ -192,7 +192,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     deliveryPolicy:
       'Entregas rápidas em 24–48h nas zonas urbanas. Disponibilizamos pagamento seguro no ato da entrega e código de rastreio exclusivo na sua fatura.',
     returnPolicy:
-      'Trocas e devoluções simples até 30 dias após a receção da encomenda, mediante apresentação da fatura e com o artigo nas condições originais com etiqueta.',
+      'Escolha com atenção porque não aceitamos devolução por erro de escolha do cliente.',
   },
   catalogEyebrow: 'Catálogo',
   catalogTitle: 'As Nossas Escolhas Favoritas',
@@ -204,12 +204,16 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     enabled: true,
     text: 'Semana da promoção',
   },
+  allProductsDiscountBadge: {
+    enabled: true,
+    text: '-31%',
+  },
   promoTickerEnabled: true,
   promoTickerText:
     'PROMOÇÃO DE NATAL & BLACK FRIDAY · 31% DE DESCONTO EM TODOS OS PRODUTOS',
   guarantees: [
     { title: 'Envio Gratuito', subtitle: 'Em compras acima de 50 000 Kz' },
-    { title: 'Devoluções Simples', subtitle: '30 dias para trocar ou devolver' },
+    { title: 'Escolha com Atenção', subtitle: 'Sem devolução por erro de escolha' },
     { title: 'Pagamento Seguro', subtitle: 'Encriptação 100% protegida' },
     { title: 'Apoio Dedicado', subtitle: 'Atendimento personalizado 24/7' },
   ],

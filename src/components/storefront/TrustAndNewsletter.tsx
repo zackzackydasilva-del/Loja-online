@@ -29,8 +29,8 @@ export const TrustAndNewsletter: React.FC = () => {
         <div className="flex items-center gap-3.5">
           <RotateCcw className="w-5 h-5 text-[#141413] shrink-0" strokeWidth={1.6} />
           <div>
-            <p className="text-sm font-semibold text-[#141413]">{g[1]?.title || 'Devoluções Simples'}</p>
-            <p className="text-xs text-[#66635C]">{g[1]?.subtitle || '30 dias para trocar ou devolver'}</p>
+            <p className="text-sm font-semibold text-[#141413]">{g[1]?.title || 'Escolha com Atenção'}</p>
+            <p className="text-xs text-[#66635C]">{g[1]?.subtitle || 'Sem devolução por erro de escolha'}</p>
           </div>
         </div>
         <div className="flex items-center gap-3.5">
