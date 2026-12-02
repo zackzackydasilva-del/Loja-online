@@ -54,25 +54,25 @@ export const StorefrontHero: React.FC<StorefrontHeroProps> = ({ onShopNow }) => 
               ))}
             </div>
 
-            {/* Subtle outer edge vignette + left copy readability scrim */}
-            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_64px_14px_rgba(9,9,11,0.88)] lg:shadow-[inset_0_0_96px_22px_rgba(9,9,11,0.92)]" />
-            <div className="absolute inset-y-0 left-0 w-[88%] sm:w-[64%] lg:w-[48%] bg-gradient-to-r from-[#09090B]/95 via-[#09090B]/70 to-transparent pointer-events-none" />
-            <div className="absolute inset-y-0 right-0 w-12 sm:w-20 bg-gradient-to-l from-[#09090B]/85 to-transparent pointer-events-none" />
-            <div className="absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-[#09090B]/75 to-transparent pointer-events-none" />
-            <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#09090B]/80 to-transparent pointer-events-none" />
+            {/* Subtle light edge framing + gentle left text contrast scrim */}
+            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_24px_rgba(9,9,11,0.16)]" />
+            <div className="absolute inset-y-0 left-0 z-[4] w-[64%] sm:w-[46%] lg:w-[38%] bg-gradient-to-r from-[#09090B]/45 via-[#09090B]/18 to-transparent pointer-events-none" />
+            <div className="absolute inset-y-0 right-0 w-8 sm:w-12 bg-gradient-to-l from-[#09090B]/15 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-[#09090B]/15 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#09090B]/18 to-transparent pointer-events-none" />
           </div>
         ) : (
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_76%_42%,#3B3B40_0%,#151518_56%,#09090B_100%)]" />
         )}
 
-        {/* 2 Oblique Red Caution-Style Promotion Ribbons with Icons & Bold White Letters */}
+        {/* 2 Oblique Red Caution-Style Promotion Ribbons extending all the way to the ends of the banner */}
         <div
           aria-hidden="true"
           className="absolute inset-0 z-[5] pointer-events-none overflow-hidden select-none"
         >
           {/* Oblique Ribbon 1 */}
-          <div className="absolute left-[44%] sm:left-[48%] lg:left-[50%] top-[24%] sm:top-[25%] w-[85%] sm:w-[70%] -rotate-[13deg] bg-[#DC0000]/95 border-y-2 border-white/90 py-1 sm:py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center gap-4 sm:gap-6 whitespace-nowrap overflow-hidden">
-            {[0, 1, 2, 3].map((i) => (
+          <div className="absolute -left-[16%] top-[44%] sm:top-[46%] w-[132%] -rotate-[7deg] bg-[#DC0000]/95 border-y-2 border-white/90 py-1 sm:py-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.3)] flex items-center justify-center gap-5 sm:gap-7 whitespace-nowrap overflow-hidden">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
               <span
                 key={`caution-1-${i}`}
                 className="inline-flex items-center gap-1.5 sm:gap-2 text-[9px] sm:text-xs lg:text-[13px] font-extrabold uppercase tracking-[0.14em] text-white shrink-0"
@@ -86,9 +86,9 @@ export const StorefrontHero: React.FC<StorefrontHeroProps> = ({ onShopNow }) => 
             ))}
           </div>
 
-          {/* Oblique Ribbon 2 (Intersecting Caution Tape Angle) */}
-          <div className="absolute left-[42%] sm:left-[46%] lg:left-[48%] bottom-[21%] sm:bottom-[23%] w-[88%] sm:w-[72%] rotate-[11deg] bg-[#B80000]/95 border-y-2 border-white/90 py-1 sm:py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center gap-4 sm:gap-6 whitespace-nowrap overflow-hidden">
-            {[0, 1, 2, 3].map((i) => (
+          {/* Oblique Ribbon 2 (Intersecting Caution Tape Angle extending to both ends) */}
+          <div className="absolute -left-[16%] top-[48%] sm:top-[48%] w-[132%] rotate-[7deg] bg-[#B80000]/95 border-y-2 border-white/90 py-1 sm:py-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.3)] flex items-center justify-center gap-5 sm:gap-7 whitespace-nowrap overflow-hidden">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
               <span
                 key={`caution-2-${i}`}
                 className="inline-flex items-center gap-1.5 sm:gap-2 text-[9px] sm:text-xs lg:text-[13px] font-extrabold uppercase tracking-[0.14em] text-white shrink-0"
