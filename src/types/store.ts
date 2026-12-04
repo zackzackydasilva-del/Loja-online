@@ -362,6 +362,7 @@ export interface StorefrontConfig {
   promoTickerText?: string;
   catalogEyebrow: string;
   catalogTitle: string;
+  catalogLayout?: 'grid' | 'single';
   guarantees: TrustBadgeConfig[];
   newsletter: {
     image: string;

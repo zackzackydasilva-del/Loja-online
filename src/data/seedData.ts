@@ -196,6 +196,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   },
   catalogEyebrow: 'Catálogo',
   catalogTitle: 'As Nossas Escolhas Favoritas',
+  catalogLayout: 'grid',
   favoriteBadge: {
     enabled: true,
     text: '31% OFF',

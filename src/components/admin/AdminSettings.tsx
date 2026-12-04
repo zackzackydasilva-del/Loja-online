@@ -8,11 +8,13 @@ import {
   CreditCard,
   ExternalLink,
   ImagePlus,
+  LayoutGrid,
   LayoutTemplate,
   Lock,
   Mail,
   Plus,
   RotateCcw,
+  Rows3,
   Send,
   SlidersHorizontal,
   Sparkles,
@@ -158,6 +160,7 @@ function mergeStorefrontConfig(cfg?: Partial<StorefrontConfig>): StorefrontConfi
       typeof cfg?.promoTickerText === 'string' && cfg.promoTickerText.trim()
         ? cfg.promoTickerText
         : DEFAULT_STOREFRONT_CONFIG.promoTickerText,
+    catalogLayout: cfg?.catalogLayout === 'single' ? 'single' : 'grid',
     guarantees:
       cfg?.guarantees && cfg.guarantees.length > 0
         ? cfg.guarantees
@@ -1102,6 +1105,65 @@ export const AdminSettings: React.FC = () => {
                   placeholder="PROMOÇÃO DE NATAL & BLACK FRIDAY · 31% DE DESCONTO EM TODOS OS PRODUTOS"
                   className="w-full bg-white border border-black/15 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none focus:border-[#1C1C1E]"
                 />
+              </div>
+
+              {/* Catalog Grid Layout Mode (2-up vs 1-by-1 stacked) */}
+              <div className="p-4 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-3">
+                <div>
+                  <p className="text-xs font-semibold text-[#1C1C1E]">
+                    Disposição dos Produtos no Catálogo
+                  </p>
+                  <p className="text-[11px] text-[#555552]">
+                    Escolha se todos os produtos aparecem perfilados dois a dois (padrão) ou um por baixo do outro com fotografia ampliada.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => updateSfDraft({ ...sf, catalogLayout: 'grid' })}
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                      (sf.catalogLayout || 'grid') === 'grid'
+                        ? 'bg-[#1C1C1E] text-white border-[#1C1C1E]'
+                        : 'bg-white text-[#1C1C1E] border-black/12 hover:border-black/30'
+                    }`}
+                  >
+                    <LayoutGrid className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-semibold">Dois a Dois (Padrão)</p>
+                      <p
+                        className={`text-[11px] mt-0.5 ${
+                          (sf.catalogLayout || 'grid') === 'grid'
+                            ? 'text-white/75'
+                            : 'text-[#72726E]'
+                        }`}
+                      >
+                        2 produtos lado a lado no ecrã
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => updateSfDraft({ ...sf, catalogLayout: 'single' })}
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                      sf.catalogLayout === 'single'
+                        ? 'bg-[#1C1C1E] text-white border-[#1C1C1E]'
+                        : 'bg-white text-[#1C1C1E] border-black/12 hover:border-black/30'
+                    }`}
+                  >
+                    <Rows3 className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-semibold">Um por Baixo do Outro</p>
+                      <p
+                        className={`text-[11px] mt-0.5 ${
+                          sf.catalogLayout === 'single' ? 'text-white/75' : 'text-[#72726E]'
+                        }`}
+                      >
+                        1 produto por linha com foto maior
+                      </p>
+                    </div>
+                  </button>
+                </div>
               </div>
 
               <div className="pt-2 border-t border-black/6 space-y-3">
@@ -2055,6 +2117,44 @@ export const AdminSettings: React.FC = () => {
                   />
                 </div>
 
+                {/* Catalog Grid Layout Mode (2-up vs 1-by-1 stacked) */}
+                <div className="p-3.5 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-2.5">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1C1C1E]">
+                      Disposição de Todos os Produtos
+                    </p>
+                    <p className="text-[11px] text-[#72726E]">
+                      Dois a dois (padrão) ou apenas 1 por linha com imagem aumentada.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => updateSfDraft({ ...sf, catalogLayout: 'grid' })}
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                        (sf.catalogLayout || 'grid') === 'grid'
+                          ? 'bg-[#1C1C1E] text-white border-[#1C1C1E]'
+                          : 'bg-white text-[#1C1C1E] border-black/12 hover:border-black/30'
+                      }`}
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5" />
+                      <span>Dois a Dois</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSfDraft({ ...sf, catalogLayout: 'single' })}
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                        sf.catalogLayout === 'single'
+                          ? 'bg-[#1C1C1E] text-white border-[#1C1C1E]'
+                          : 'bg-white text-[#1C1C1E] border-black/12 hover:border-black/30'
+                      }`}
+                    >
+                      <Rows3 className="w-3.5 h-3.5" />
+                      <span>1 por Linha</span>
+                    </button>
+                  </div>
+                </div>
+
                 {/* Editable Favorite Products Promo Badge (31% OFF) */}
                 <div className="p-3.5 rounded-2xl bg-[#F6F6F4] border border-black/8 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2232,6 +2332,23 @@ export const AdminSettings: React.FC = () => {
                       </div>
                     ))
                   )}
+                </div>
+
+                <div className="pt-3 border-t border-black/6 flex flex-wrap items-center justify-end gap-3">
+                  {savedNotice && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                      <Check className="w-4 h-4" />
+                      <span>Alterações guardadas</span>
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleSaveAll()}
+                    className="px-4 py-2 bg-[#1C1C1E] text-white text-xs font-medium rounded-full hover:bg-[#323235] disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {saving ? 'A guardar...' : 'Guardar Definições'}
+                  </button>
                 </div>
               </div>
             </div>

@@ -1332,6 +1332,9 @@ app.patch('/api/admin/settings', requireAdminAuth, async (req, res) => {
           }
         }
       }
+      if (cfg.catalogLayout !== undefined) {
+        cfg.catalogLayout = cfg.catalogLayout === 'single' ? 'single' : 'grid';
+      }
       updates.storefrontConfig = cfg;
     }
 

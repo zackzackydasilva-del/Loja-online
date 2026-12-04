@@ -268,6 +268,7 @@ function mergeStorefrontConfig(raw: unknown): StorefrontConfig {
       typeof obj.promoTickerText === 'string' && obj.promoTickerText.trim()
         ? obj.promoTickerText.trim().slice(0, 220)
         : DEFAULT_STOREFRONT_CONFIG.promoTickerText,
+    catalogLayout: obj.catalogLayout === 'single' ? 'single' : 'grid',
     guarantees:
       Array.isArray(obj.guarantees) && obj.guarantees.length > 0
         ? obj.guarantees
