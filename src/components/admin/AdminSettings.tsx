@@ -235,6 +235,7 @@ export const AdminSettings: React.FC = () => {
   const [newChannelRole, setNewChannelRole] = useState('');
   const [newPaymentLabel, setNewPaymentLabel] = useState('');
   const [uploadingPopupBatchKey, setUploadingPopupBatchKey] = useState<'entry' | 'postCheckout' | null>(null);
+  const [uploadingHeroBatch, setUploadingHeroBatch] = useState(false);
 
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearingData, setClearingData] = useState(false);
@@ -1498,38 +1499,103 @@ export const AdminSettings: React.FC = () => {
             </div>
 
             <div className="lg:col-span-7 bg-white rounded-[24px] p-6 border border-black/5 space-y-4">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-semibold text-[#1C1C1E]">
-                    Slides & Miniaturas do Banner Principal ({sf.heroSlides.length})
+                    Slides & Fotos do Banner do Topo ({sf.heroSlides.filter((s) => s.image?.trim()).length} / {sf.heroSlides.length})
                   </h3>
                   <p className="text-[11px] text-[#72726E] mt-0.5">
-                    As primeiras 3 imagens aparecem como miniaturas clicáveis no banner e nos pontos de navegação por baixo. Tamanho ideal:{' '}
-                    <span className="font-mono font-semibold text-[#1C1C1E]">900 × 1050 px</span>{' '}
-                    (vertical 4:5 · mín. 700 × 820 px).
+                    Pode adicionar 7 ou mais fotos (até 20 slides). As fotos mudam automaticamente a cada 3 segundos no topo da loja. Tamanho ideal:{' '}
+                    <span className="font-mono font-semibold text-[#1C1C1E]">900 × 1050 px</span>.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextNum = String(sf.heroSlides.length + 1).padStart(2, '0');
-                    updateSfDraft({
-                      ...sf,
-                      heroSlides: [
-                        ...sf.heroSlides,
-                        {
-                          index: nextNum,
-                          image: '',
-                          caption: `Look ${nextNum}`,
-                        },
-                      ],
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1C1C1E] text-white text-xs font-medium cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Adicionar Slide</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EFECE5] hover:bg-[#E4DFD4] text-[#1C1C1E] text-xs font-medium cursor-pointer whitespace-nowrap">
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    <span>{uploadingHeroBatch ? 'A carregar fotos...' : 'Carregar Várias Fotos'}</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={uploadingHeroBatch}
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []);
+                        e.target.value = '';
+                        if (files.length === 0) return;
+                        const existingFilled = sf.heroSlides.filter((s) => Boolean(s.image?.trim()));
+                        const remaining = Math.max(0, 20 - existingFilled.length);
+                        const targets = files.slice(0, remaining);
+                        if (targets.length === 0) return;
+
+                        setUploadingHeroBatch(true);
+                        try {
+                          const uploadedUrls = await Promise.all(
+                            targets.map(async (file) => {
+                              const dataUrl = await compressImageFileToDataUrl(file);
+                              let finalUrl = dataUrl;
+                              if (adminToken) {
+                                try {
+                                  const res = await fetch('/api/admin/upload-image', {
+                                    method: 'POST',
+                                    headers: {
+                                      'Content-Type': 'application/json',
+                                      Authorization: `Bearer ${adminToken}`,
+                                    },
+                                    body: JSON.stringify({ dataUrl, folder: 'banners' }),
+                                  });
+                                  if (res.ok) {
+                                    const payload = await res.json().catch(() => null);
+                                    if (payload?.url && typeof payload.url === 'string') {
+                                      finalUrl = payload.url;
+                                    }
+                                  }
+                                } catch {
+                                  // Keep compressed data URL fallback
+                                }
+                              }
+                              return finalUrl;
+                            })
+                          );
+
+                          const appended = [
+                            ...existingFilled,
+                            ...uploadedUrls.map((url, idx) => ({
+                              index: String(existingFilled.length + idx + 1).padStart(2, '0'),
+                              image: url,
+                              caption: `Look ${String(existingFilled.length + idx + 1).padStart(2, '0')}`,
+                            })),
+                          ].slice(0, 20);
+
+                          persistStorefrontDraft({ ...sf, heroSlides: appended });
+                        } finally {
+                          setUploadingHeroBatch(false);
+                        }
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextNum = String(sf.heroSlides.length + 1).padStart(2, '0');
+                      updateSfDraft({
+                        ...sf,
+                        heroSlides: [
+                          ...sf.heroSlides,
+                          {
+                            index: nextNum,
+                            image: '',
+                            caption: `Look ${nextNum}`,
+                          },
+                        ],
+                      });
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1C1C1E] text-white text-xs font-medium cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Adicionar Slide</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -2303,6 +2369,9 @@ export const AdminSettings: React.FC = () => {
                 </div>
 
                 <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                  <p className="text-[11px] text-[#72726E] pb-1">
+                    Apenas os produtos marcados aqui entram em <strong>Coleção Completa</strong>; os restantes aparecem apenas dentro da sua categoria.
+                  </p>
                   {products.length === 0 ? (
                     <p className="text-xs text-[#72726E]">Sem produtos no catálogo.</p>
                   ) : (

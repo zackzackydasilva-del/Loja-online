@@ -1,9 +1,13 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Heart,
+  Shirt,
+  ShoppingBag,
   SlidersHorizontal,
+  Sparkles,
   Star,
+  Tag,
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
@@ -38,17 +42,38 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
 
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
   const [addedCardId, setAddedCardId] = useState<string | null>(null);
+  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
 
   const cfg = settings.storefrontConfig;
   const wordmark = (cfg.headerWordmark || settings.storeName || 'LUNORA').toUpperCase();
   const isSingleColumn = cfg.catalogLayout === 'single';
 
-  const heroImageSrc = useMemo(() => {
-    const slideWithImg = (cfg.heroSlides || []).find((s) => Boolean(s.image?.trim()));
-    if (slideWithImg?.image) return slideWithImg.image;
-    return ASSETS.heroWoman;
-  }, [cfg.heroSlides]);
+  const visualHeroSlides = useMemo(() => {
+    const slides = (cfg.heroSlides || []).filter((s) => Boolean(s.image?.trim()));
+    if (slides.length > 0) return slides;
+    return [
+      {
+        index: '01',
+        image: ASSETS.heroWoman,
+        caption: cfg.heroTitle || settings.storeName,
+      },
+    ];
+  }, [cfg.heroSlides, cfg.heroTitle, settings.storeName]);
+
+  useEffect(() => {
+    if (heroSlideIdx >= visualHeroSlides.length) {
+      setHeroSlideIdx(0);
+    }
+  }, [visualHeroSlides.length, heroSlideIdx]);
+
+  useEffect(() => {
+    if (visualHeroSlides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setHeroSlideIdx((prev) => (prev + 1) % visualHeroSlides.length);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [visualHeroSlides.length]);
 
   const storeAverageRating = useMemo(() => {
     if (reviews.length > 0) {
@@ -82,6 +107,24 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     return ['Todos', ...unique];
   }, [cfg.categoryStripItems, products]);
 
+  const categoryProfileItems = useMemo(() => {
+    const stripMap = new Map(
+      (cfg.categoryStripItems || []).map((item) => [item.category, item])
+    );
+    return filterTabs.map((cat) => {
+      const configured = stripMap.get(cat);
+      const firstMatch = products.find((p) =>
+        cat === 'Todos' ? Boolean(p.featured || p.isNew) : p.category === cat
+      );
+      return {
+        category: cat,
+        label: cat === 'Todos' ? 'Coleção' : configured?.label || cat,
+        image: configured?.image || firstMatch?.image || '',
+        isSale: Boolean(configured?.isSale || cat === 'Saldos'),
+      };
+    });
+  }, [filterTabs, cfg.categoryStripItems, products]);
+
   const saleCategoryNames = useMemo(() => {
     const names = new Set<string>(['Saldos']);
     (cfg.categoryStripItems || []).forEach((c) => {
@@ -111,11 +154,14 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         return false;
       }
 
+      // Searching or viewing Wishlist shows matching products across the whole store.
+      // Under "Coleção Completa" ('Todos'), ONLY products selected in Gestão (featured or isNew) appear.
+      // Unselected products appear ONLY when clicking their specific category!
       const matchesCat =
         terms.length > 0 || wishlistOnly
           ? true
           : selectedCategory === 'Todos'
-          ? true
+          ? Boolean(p.featured || p.isNew)
           : saleCategoryNames.has(selectedCategory)
           ? Boolean(p.onSale || p.originalPrice || p.category === selectedCategory)
           : p.category === selectedCategory;
@@ -145,13 +191,17 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     }, 1500);
   };
 
-  const handleSelectCategory = (cat: ProductCategory | 'Todos') => {
-    if (wishlistOnly) onResetView();
-    setSelectedCategory(cat);
-  };
-
   const scrollToCatalog = () => {
     catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleSelectCategory = (cat: ProductCategory | 'Todos') => {
+    if (wishlistOnly) onResetView();
+    if (searchQuery) setSearchQuery('');
+    setSelectedCategory(cat);
+    window.setTimeout(() => {
+      scrollToCatalog();
+    }, 50);
   };
 
   const renderEditorialCard = (product: Product) => {
@@ -165,7 +215,6 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         onClick={() => setQuickViewProduct(product)}
         className="group cursor-pointer flex flex-col"
       >
-        {/* Clean Light Studio Frame (#F4F4F4) */}
         <div
           className={`relative w-full rounded-[12px] overflow-hidden bg-[#F4F4F4] ${
             isSingleColumn ? 'aspect-[4/5] min-h-[340px] sm:min-h-[460px]' : 'aspect-[4/5]'
@@ -177,7 +226,6 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
           />
 
-          {/* Top-right white circular heart button matching Screen 2 */}
           <button
             type="button"
             onClick={(e) => {
@@ -189,9 +237,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           >
             <Heart
               className={`w-3.5 h-3.5 ${
-                isWishlisted
-                  ? 'fill-[#EF4444] text-[#EF4444]'
-                  : 'text-[#EF4444]/80'
+                isWishlisted ? 'fill-[#EF4444] text-[#EF4444]' : 'text-[#EF4444]/80'
               }`}
               strokeWidth={1.8}
             />
@@ -204,7 +250,6 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           )}
         </div>
 
-        {/* Clean Unboxed White Editorial Metadata & Rectangular Black CTA */}
         <div className="pt-2.5 flex flex-col flex-1">
           <h3 className="text-[13px] sm:text-sm font-normal text-[#111111] leading-snug line-clamp-1">
             {product.name}
@@ -262,10 +307,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       id="catalog"
       className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-12 space-y-7 sm:space-y-9"
     >
-      {/* SCREEN 1 TOP: "Escolher por categoria" + Editorial Typographic Marks + Hero Banner */}
+      {/* SCREEN 1 TOP: Profiled Categories Row + Rotating Top Banner (3s interval, 7+ slides) */}
       {!wishlistOnly && !searchQuery.trim() && (
         <div className="space-y-5">
-          {/* Editorial Category Typographic Strip matching Screen 1 */}
+          {/* Profiled Side-by-Side Category Row */}
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[13px] sm:text-sm font-medium text-[#111111]">
@@ -273,52 +318,88 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               </h2>
               <button
                 type="button"
-                onClick={() => {
-                  handleSelectCategory('Todos');
-                  scrollToCatalog();
-                }}
+                onClick={() => handleSelectCategory('Todos')}
                 className="text-xs text-[#71717A] hover:text-[#111111] transition-colors cursor-pointer"
               >
-                Ver todas
+                Ver coleção
               </button>
             </div>
 
-            <div className="flex items-center justify-between sm:justify-start gap-5 sm:gap-8 overflow-x-auto pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {filterTabs.map((cat, idx) => {
-                const active = selectedCategory === cat;
-                const useSerifWordmark = idx % 2 === 1;
+            <div className="flex items-stretch gap-2.5 sm:gap-3 overflow-x-auto pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {categoryProfileItems.map((item, idx) => {
+                const active = selectedCategory === item.category;
+                const FallbackIcon =
+                  idx === 0
+                    ? Sparkles
+                    : item.isSale
+                    ? Tag
+                    : idx % 2 === 1
+                    ? Shirt
+                    : ShoppingBag;
+
                 return (
                   <button
-                    key={cat}
+                    key={item.category}
                     type="button"
-                    onClick={() => handleSelectCategory(cat)}
-                    className={`shrink-0 pb-1 transition-all cursor-pointer whitespace-nowrap border-b-2 ${
-                      useSerifWordmark
-                        ? 'font-serif text-[15px] sm:text-base uppercase tracking-[0.14em]'
-                        : 'font-sans text-[13px] sm:text-sm uppercase tracking-[0.12em] font-semibold'
-                    } ${
+                    onClick={() => handleSelectCategory(item.category)}
+                    className={`group shrink-0 inline-flex items-center gap-2.5 rounded-full pl-1.5 pr-4 py-1.5 border transition-all cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'border-[#111111] text-[#111111]'
-                        : 'border-transparent text-[#52525B] hover:text-[#111111]'
+                        ? 'bg-[#111111] border-[#111111] text-white shadow-xs'
+                        : 'bg-[#F7F7F7] border-black/[0.07] text-[#111111] hover:bg-white hover:border-[#111111]/40'
                     }`}
                   >
-                    {cat === 'Todos' ? 'Coleção' : cat}
+                    <span
+                      className={`w-8 h-8 rounded-full overflow-hidden flex items-center justify-center shrink-0 ${
+                        active ? 'bg-white/15 text-white' : 'bg-white text-[#111111]'
+                      }`}
+                    >
+                      {item.image ? (
+                        <SafeImage
+                          src={item.image}
+                          alt={item.label}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      ) : (
+                        <FallbackIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
+                      )}
+                    </span>
+                    <span
+                      className={`text-xs sm:text-[13px] font-medium ${
+                        idx % 2 === 1 ? 'font-serif tracking-wide' : 'font-sans'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Full-Bleed Editorial Magazine Hero Card with Embedded Mini Product Strip (Screen 1) */}
+          {/* Full-Bleed Editorial Hero Banner rotating every 3 seconds across 7+ uploaded photos */}
           <div className="relative w-full rounded-[22px] sm:rounded-[28px] overflow-hidden bg-[#D9D6D0] min-h-[440px] sm:min-h-[520px] lg:min-h-[580px] flex flex-col justify-between">
-            <SafeImage
-              src={heroImageSrc}
-              alt={cfg.heroTitle || settings.storeName}
-              className="absolute inset-0 w-full h-full object-cover object-top"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-black/80 pointer-events-none" />
+            {visualHeroSlides.map((slide, sIdx) => {
+              const isCurrent = sIdx === heroSlideIdx;
+              return (
+                <div
+                  key={`${slide.index}-${sIdx}`}
+                  aria-hidden={!isCurrent}
+                  className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                    isCurrent ? 'opacity-100 z-[1]' : 'opacity-0 z-0 pointer-events-none'
+                  }`}
+                >
+                  <SafeImage
+                    src={slide.image}
+                    alt={slide.caption || cfg.heroTitle || settings.storeName}
+                    className="w-full h-full object-cover object-top"
+                  />
+                </div>
+              );
+            })}
 
-            {/* Hero Top Bar: Brand + Star Rating Left / "Visitar loja" White Pill Right */}
+            <div className="absolute inset-0 z-[2] bg-gradient-to-b from-black/35 via-black/10 to-black/80 pointer-events-none" />
+
+            {/* Top Bar inside Hero */}
             <div className="relative z-10 flex items-start justify-between gap-3 p-4 sm:p-6">
               <div className="text-white">
                 <p className="font-sans text-xs sm:text-sm font-medium tracking-wider uppercase">
@@ -333,24 +414,59 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={scrollToCatalog}
-                className="px-4 py-1.5 rounded-full bg-white text-[#111111] text-[11px] sm:text-xs font-medium shadow-sm hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
-              >
-                {cfg.heroPrimaryCta || 'Visitar loja'}
-              </button>
+              <div className="flex items-center gap-2">
+                {visualHeroSlides.length > 1 && (
+                  <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-black/30 backdrop-blur-xs px-2.5 py-1.5">
+                    {visualHeroSlides.map((_, idx) => (
+                      <button
+                        key={`hero-dot-${idx}`}
+                        type="button"
+                        onClick={() => setHeroSlideIdx(idx)}
+                        aria-label={`Banner ${idx + 1}`}
+                        className={`rounded-full transition-all cursor-pointer ${
+                          idx === heroSlideIdx
+                            ? 'w-4 h-1.5 bg-white'
+                            : 'w-1.5 h-1.5 bg-white/50 hover:bg-white/80'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={scrollToCatalog}
+                  className="px-4 py-1.5 rounded-full bg-white text-[#111111] text-[11px] sm:text-xs font-medium shadow-sm hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
+                >
+                  {cfg.heroPrimaryCta || 'Visitar loja'}
+                </button>
+              </div>
             </div>
 
-            {/* Center Monumental Bodoni Editorial Title + Bottom Integrated Mini Product Strip */}
+            {/* Center Monumental Bodoni Wordmark + Embedded Mini Products */}
             <div className="relative z-10 px-4 sm:px-6 pb-4 sm:pb-6 pt-16 sm:pt-24 space-y-4">
-              <div className="text-center">
+              <div className="text-center space-y-2">
                 <h1 className="font-serif text-[54px] sm:text-[86px] lg:text-[112px] font-semibold uppercase tracking-[0.06em] leading-[0.9] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.3)] select-none">
                   {wordmark}
                 </h1>
+
+                {visualHeroSlides.length > 1 && (
+                  <div className="flex sm:hidden items-center justify-center gap-1.5">
+                    {visualHeroSlides.map((_, idx) => (
+                      <button
+                        key={`hero-dot-mobile-${idx}`}
+                        type="button"
+                        onClick={() => setHeroSlideIdx(idx)}
+                        aria-label={`Banner ${idx + 1}`}
+                        className={`rounded-full transition-all cursor-pointer ${
+                          idx === heroSlideIdx ? 'w-4 h-1.5 bg-white' : 'w-1.5 h-1.5 bg-white/50'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* 4+ Horizontal Mini Editorial Product Cards along Bottom of Hero */}
               {heroMiniProducts.length > 0 && (
                 <div className="flex items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {heroMiniProducts.map((item) => {
@@ -401,7 +517,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         </div>
       )}
 
-      {/* SCREEN 2 GRID: "Os Seus Favoritos" OR Full Store Catalog */}
+      {/* CATALOG GRID: Only Selected Catalog Products under "Coleção Completa"; Category Selection shows Category Products */}
       <div id="catalog-grid" ref={catalogSectionRef} className="space-y-4 scroll-mt-20">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -467,18 +583,37 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             <p className="text-sm sm:text-base font-medium text-[#111111]">
               {wishlistOnly
                 ? 'Ainda não guardou nenhum artigo nos favoritos.'
-                : 'Nenhum artigo encontrado nesta seleção.'}
+                : selectedCategory === 'Todos'
+                ? 'Nenhum artigo selecionado na Coleção Completa.'
+                : `Nenhum artigo disponível em ${selectedCategory}.`}
             </p>
+            {selectedCategory === 'Todos' && !wishlistOnly && (
+              <p className="text-xs text-[#71717A] max-w-md mx-auto">
+                Selecione uma categoria acima para ver todas as peças disponíveis nessa categoria.
+              </p>
+            )}
             <button
               type="button"
               onClick={() => {
                 onResetView();
                 setSearchQuery('');
-                setSelectedCategory('Todos');
+                if (selectedCategory === 'Todos' && !wishlistOnly) {
+                  const firstPopulatedCat =
+                    filterTabs.find(
+                      (c) => c !== 'Todos' && products.some((p) => p.category === c)
+                    ) ||
+                    products[0]?.category ||
+                    'Todos';
+                  setSelectedCategory(firstPopulatedCat);
+                } else {
+                  setSelectedCategory('Todos');
+                }
               }}
               className="px-4 py-2 bg-[#111111] text-white text-xs font-medium rounded-[4px] hover:bg-[#27272A] transition-colors cursor-pointer"
             >
-              Explorar Coleção
+              {selectedCategory === 'Todos' && !wishlistOnly
+                ? 'Explorar Categorias'
+                : 'Ver Coleção Completa'}
             </button>
           </div>
         ) : filteredProducts.length > 0 ? (
