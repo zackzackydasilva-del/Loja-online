@@ -49,7 +49,7 @@ export const ConjuntosSection: React.FC = () => {
             <article
               key={product.id}
               onClick={() => setQuickViewProduct(product)}
-              className="group cursor-pointer rounded-[22px] bg-[#F3F3F3] p-3 sm:p-4 pb-4 sm:pb-5 flex flex-col transition-transform duration-200 hover:-translate-y-0.5"
+              className="group cursor-pointer rounded-[24px] bg-[#F3F3F5] border border-black/[0.04] p-3 sm:p-4 pb-4 sm:pb-5 flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
             >
               <div className="flex items-center justify-between gap-2 mb-2">
                 <button
@@ -59,7 +59,7 @@ export const ConjuntosSection: React.FC = () => {
                     toggleWishlist(product.id);
                   }}
                   aria-label={isWishlisted ? 'Remover dos favoritos' : 'Guardar nos favoritos'}
-                  className="w-8 h-8 rounded-full bg-[#111111] text-white flex items-center justify-center shadow-xs hover:scale-105 transition-transform cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-full bg-[#2D2D2F] text-white flex items-center justify-center shadow-xs hover:scale-105 transition-transform cursor-pointer shrink-0"
                 >
                   <Heart
                     className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-white text-white' : 'text-white'}`}
@@ -69,21 +69,21 @@ export const ConjuntosSection: React.FC = () => {
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   {outOfStock && (
-                    <span className="text-[11px] font-medium text-[#666666]">Esgotado</span>
+                    <span className="text-[11px] font-medium text-[#71717A]">Esgotado</span>
                   )}
                   {allProductsDiscountEnabled && allProductsDiscountText ? (
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[11px] sm:text-xs font-extrabold tracking-wide uppercase tabular-nums whitespace-nowrap">
                       {allProductsDiscountText}
                     </span>
                   ) : !outOfStock && product.onSale ? (
-                    <span className="text-[11px] font-semibold text-[#111111]">Saldos</span>
+                    <span className="text-[11px] font-semibold text-[#18181B]">Saldos</span>
                   ) : !outOfStock ? (
-                    <span className="text-[11px] text-[#777777]">Conjunto</span>
+                    <span className="text-[11px] text-[#71717A]">Conjunto</span>
                   ) : null}
                 </div>
               </div>
 
-              <div className="w-full aspect-[3/4] rounded-[16px] overflow-hidden bg-white p-1.5 sm:p-2 mb-3.5 flex items-center justify-center">
+              <div className="w-full aspect-[3/4] rounded-[18px] overflow-hidden bg-white p-1.5 sm:p-2 mb-3.5 flex items-center justify-center">
                 <SafeImage
                   src={product.image}
                   alt={product.name}
@@ -100,16 +100,16 @@ export const ConjuntosSection: React.FC = () => {
                   </div>
                 )}
 
-                <h3 className="text-[13px] sm:text-[15px] font-medium text-[#111111] leading-snug line-clamp-2 min-h-[2.4em] flex items-center justify-center">
+                <h3 className="text-[13px] sm:text-[15px] font-semibold text-[#18181B] leading-snug line-clamp-2 min-h-[2.4em] flex items-center justify-center">
                   {product.name}
                 </h3>
 
                 <div className="flex items-center justify-center gap-2 tabular-nums">
-                  <span className="text-xs sm:text-sm font-mono font-semibold text-[#111111]">
+                  <span className="text-xs sm:text-sm font-mono font-semibold text-[#18181B]">
                     {formatMoney(product.price, settings.currencySymbol)}
                   </span>
                   {product.originalPrice && (
-                    <span className="text-[11px] font-mono text-[#888888] line-through">
+                    <span className="text-[11px] font-mono text-[#88888C] line-through">
                       {formatMoney(product.originalPrice, settings.currencySymbol)}
                     </span>
                   )}
@@ -122,10 +122,10 @@ export const ConjuntosSection: React.FC = () => {
                     e.stopPropagation();
                     setQuickViewProduct(product);
                   }}
-                  className="w-full py-2 px-3 rounded-full bg-[#111111] text-white text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#2B2B2B] disabled:opacity-40 transition-colors cursor-pointer"
+                  className="w-full py-2 px-3 rounded-full bg-[#2D2D2F] text-white text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#18181B] disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{outOfStock ? 'Indisponível' : 'Adicionar ao Saco'}</span>
+                  <span>{outOfStock ? 'Indisponível' : 'Comprar Agora'}</span>
                 </button>
               </div>
             </article>

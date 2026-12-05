@@ -57,6 +57,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   } = useStore();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [inlineSearchFocused, setInlineSearchFocused] = useState(false);
 
   const cfg = settings.storefrontConfig;
   const wordmark = cfg.headerWordmark || settings.storeName.toUpperCase();
@@ -116,6 +117,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   }, [products, normalizedQuery]);
 
   const scrollToCatalogResults = () => {
+    setInlineSearchFocused(false);
     if (searchOpen) onToggleSearch();
     setSelectedCategory('Todos');
     window.setTimeout(() => {
@@ -132,9 +134,11 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
     onNavigateSection('catalog', cat);
   };
 
+  const showResultsPanel = searchOpen || inlineSearchFocused;
+
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-black/[0.06]">
+      <header className="sticky top-0 z-40 bg-[#FAFAFA]/95 backdrop-blur-md border-b border-black/[0.06]">
         {/* Intense Red Marquee Bar with Intense White Text */}
         <div className="bg-[#DC0000] text-white text-[11px] sm:text-xs font-bold py-1.5 overflow-hidden tracking-wide select-none shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)]">
           <div className="lunora-marquee-track">
@@ -153,57 +157,44 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           </div>
         </div>
 
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-12 sm:h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-2 md:gap-4">
-          {/* Zone 1 (Left): Mobile 3-Bar Menu + Search Trigger / Desktop Navigation Links */}
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-12 sm:h-14 grid grid-cols-[1fr_auto_1fr] items-center gap-2 md:gap-4">
+          {/* Zone 1 (Left): Mobile 3-Bar Menu / Desktop Navigation Links */}
           <div className="min-w-0 justify-self-start flex items-center gap-1">
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Abrir categorias e informações da loja"
-              className="flex md:hidden w-9 h-9 items-center justify-center rounded-full text-[#111111] hover:bg-[#F3F3F3] transition-colors cursor-pointer"
+              className="flex md:hidden w-9 h-9 items-center justify-center rounded-full text-[#18181B] hover:bg-[#EFEFF1] transition-colors cursor-pointer"
             >
               <Menu className="w-[18px] h-[18px]" strokeWidth={2} />
             </button>
 
-            <button
-              type="button"
-              onClick={onToggleSearch}
-              aria-label="Pesquisar catálogo"
-              className={`flex md:hidden w-9 h-9 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                searchOpen
-                  ? 'bg-[#111111] text-white'
-                  : 'text-[#111111] hover:bg-[#F3F3F3]'
-              }`}
-            >
-              {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
-            </button>
-
-            <nav className="hidden md:flex items-center gap-2.5 lg:gap-6 text-[11.5px] lg:text-sm font-medium text-[#555555]">
+            <nav className="hidden md:flex items-center gap-2.5 lg:gap-6 text-[11.5px] lg:text-sm font-medium text-[#52525B]">
               <button
                 type="button"
                 onClick={() => onNavigateSection('top', 'Todos')}
-                className="hover:text-[#111111] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="hover:text-[#18181B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {cfg.navLabels.collections}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateSection('catalog', 'Mulher')}
-                className="hover:text-[#111111] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="hover:text-[#18181B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {cfg.navLabels.apparel}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateSection('catalog', 'Malas')}
-                className="hover:text-[#111111] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="hover:text-[#18181B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {cfg.navLabels.accessories}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateSection('catalog', 'Saldos')}
-                className="hover:text-[#111111] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="hover:text-[#18181B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {cfg.navLabels.sale}
               </button>
@@ -214,34 +205,21 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           <button
             type="button"
             onClick={() => onNavigateSection('top', 'Todos')}
-            className="justify-self-center font-serif text-[20px] sm:text-2xl tracking-[0.12em] font-semibold text-[#111111] whitespace-nowrap truncate max-w-[190px] sm:max-w-[280px] lg:max-w-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111]"
+            className="justify-self-center font-serif text-[20px] sm:text-2xl tracking-[0.12em] font-semibold text-[#18181B] whitespace-nowrap truncate max-w-[190px] sm:max-w-[280px] lg:max-w-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2D2D2F]"
           >
             {wordmark}
           </button>
 
-          {/* Zone 3 (Right): Desktop 3-Bar Menu + Search, Wishlist (PC), Profile (PC) & Shopping Bag */}
+          {/* Zone 3 (Right): Desktop 3-Bar Menu, Wishlist (PC), Profile (PC) & Shopping Bag */}
           <div className="justify-self-end flex items-center gap-1 lg:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Abrir categorias e políticas da loja"
               title="Categorias e Informações"
-              className="hidden md:flex w-9 h-9 items-center justify-center rounded-full text-[#111111] hover:bg-[#F3F3F3] transition-colors cursor-pointer"
+              className="hidden md:flex w-9 h-9 items-center justify-center rounded-full text-[#18181B] hover:bg-[#EFEFF1] transition-colors cursor-pointer"
             >
               <Menu className="w-[18px] h-[18px]" strokeWidth={2} />
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleSearch}
-              aria-label="Pesquisar catálogo"
-              className={`hidden md:flex w-9 h-9 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                searchOpen
-                  ? 'bg-[#111111] text-white'
-                  : 'text-[#111111] hover:bg-[#F3F3F3]'
-              }`}
-            >
-              {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
             </button>
 
             {onToggleWishlist && (
@@ -252,8 +230,8 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
                 title="Ver Favoritos"
                 className={`hidden md:flex relative w-9 h-9 items-center justify-center rounded-full transition-colors cursor-pointer ${
                   wishlistOnly
-                    ? 'bg-[#111111] text-white'
-                    : 'text-[#111111] hover:bg-[#F3F3F3]'
+                    ? 'bg-[#2D2D2F] text-white'
+                    : 'text-[#18181B] hover:bg-[#EFEFF1]'
                 }`}
               >
                 <Heart
@@ -261,7 +239,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
                   strokeWidth={1.85}
                 />
                 {wishlist.length > 0 && !wishlistOnly && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#111111] text-white text-[9px] font-mono font-semibold flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#2D2D2F] text-white text-[9px] font-mono font-semibold flex items-center justify-center tabular-nums">
                     {wishlist.length}
                   </span>
                 )}
@@ -272,7 +250,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
               type="button"
               onClick={onOpenProfile}
               aria-label="Perfil e Rastreio"
-              className="hidden md:flex w-9 h-9 items-center justify-center rounded-full text-[#111111] hover:bg-[#F3F3F3] transition-colors cursor-pointer"
+              className="hidden md:flex w-9 h-9 items-center justify-center rounded-full text-[#18181B] hover:bg-[#EFEFF1] transition-colors cursor-pointer"
             >
               <User className="w-[18px] h-[18px]" strokeWidth={1.8} />
             </button>
@@ -281,11 +259,11 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
               type="button"
               onClick={() => setIsCartOpen(true)}
               aria-label={`Abrir saco (${totalItems} artigos)`}
-              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#111111] hover:bg-[#F3F3F3] transition-colors cursor-pointer"
+              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#18181B] hover:bg-[#EFEFF1] transition-colors cursor-pointer"
             >
               <ShoppingBag className="w-5 h-5" strokeWidth={1.75} />
               {totalItems > 0 && (
-                <span className="absolute top-1 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#111111] text-white text-[10px] font-mono font-semibold flex items-center justify-center tabular-nums">
+                <span className="absolute top-1 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#2D2D2F] text-white text-[10px] font-mono font-semibold flex items-center justify-center tabular-nums">
                   {totalItems}
                 </span>
               )}
@@ -293,72 +271,96 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           </div>
         </div>
 
-        {/* Expandable Search Bar + Instant Live Results */}
-        {searchOpen && (
-          <div className="border-t border-black/[0.06] bg-white px-4 sm:px-6 lg:px-8 py-3 shadow-lg">
-            <div className="max-w-[1360px] mx-auto space-y-3">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  scrollToCatalogResults();
+        {/* Persistent Pill Search Bar matching Screen 1 of the design */}
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pb-2.5 pt-0.5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              scrollToCatalogResults();
+            }}
+            className="flex items-center gap-2.5 bg-[#F2F2F4] border border-black/[0.06] rounded-full px-4 py-2 transition-colors focus-within:bg-white focus-within:border-[#2D2D2F]/40"
+          >
+            <Search className="w-4 h-4 text-[#71717A] shrink-0" />
+            <input
+              type="text"
+              value={searchQuery}
+              onFocus={() => setInlineSearchFocused(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (!inlineSearchFocused) setInlineSearchFocused(true);
+              }}
+              placeholder="Pesquisar peças, categorias ou estilos..."
+              className="w-full bg-transparent text-xs sm:text-sm text-[#18181B] placeholder:text-[#8E8E93] focus:outline-none"
+            />
+            {(searchQuery || showResultsPanel) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setInlineSearchFocused(false);
+                  if (searchOpen) onToggleSearch();
                 }}
-                className="flex items-center gap-3 bg-[#F3F3F3] rounded-full px-4 py-2"
+                aria-label="Fechar pesquisa"
+                className="w-6 h-6 rounded-full bg-black/8 hover:bg-black/15 text-[#18181B] flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <Search className="w-4 h-4 text-[#666666] shrink-0" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Pesquisar peças, categorias, cores ou estilos..."
-                  className="w-full bg-transparent text-xs sm:text-sm text-[#111111] placeholder:text-[#888888] focus:outline-none py-0.5"
-                  autoFocus
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="text-xs font-medium text-[#555555] hover:text-[#111111] whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    Limpar
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  className="px-3 py-1 rounded-full bg-[#111111] text-white text-[11px] font-medium hover:bg-[#2B2B2B] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Ver na loja
-                </button>
-              </form>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {searchQuery.trim() && (
+              <button
+                type="submit"
+                className="px-3 py-1 rounded-full bg-[#2D2D2F] text-white text-[11px] font-medium hover:bg-[#18181B] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Ver na loja
+              </button>
+            )}
+          </form>
+        </div>
 
-              {/* Quick Live Search Results */}
-              <div className="max-h-[58vh] overflow-y-auto pr-1 space-y-2.5">
+        {/* Instant Live Search Results Dropdown */}
+        {showResultsPanel && (
+          <div className="border-t border-black/[0.06] bg-white px-4 sm:px-6 lg:px-8 py-3 shadow-lg">
+            <div className="max-w-[1360px] mx-auto space-y-2.5">
+              <div className="max-h-[54vh] overflow-y-auto pr-1 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 text-[11px] text-[#666666]">
                   <span className="font-semibold uppercase tracking-wider">
                     {normalizedQuery
                       ? `Resultados (${searchResults.length})`
                       : 'Sugestões em Destaque'}
                   </span>
-                  {normalizedQuery && searchResults.length > 0 && (
+                  <div className="flex items-center gap-3">
+                    {normalizedQuery && searchResults.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={scrollToCatalogResults}
+                        className="inline-flex items-center gap-1 font-medium text-[#18181B] hover:underline cursor-pointer"
+                      >
+                        <span>Ver todos no catálogo</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={scrollToCatalogResults}
-                      className="inline-flex items-center gap-1 font-medium text-[#111111] hover:underline cursor-pointer"
+                      onClick={() => {
+                        setInlineSearchFocused(false);
+                        if (searchOpen) onToggleSearch();
+                      }}
+                      className="text-[#71717A] hover:text-[#18181B] font-medium cursor-pointer"
                     >
-                      <span>Ver todos no catálogo</span>
-                      <ArrowRight className="w-3 h-3" />
+                      Fechar
                     </button>
-                  )}
+                  </div>
                 </div>
 
                 {searchResults.length === 0 ? (
-                  <div className="rounded-2xl bg-[#F6F6F4] p-5 text-center space-y-2">
-                    <p className="text-xs sm:text-sm font-medium text-[#111111]">
+                  <div className="rounded-2xl bg-[#F4F4F5] p-5 text-center space-y-2">
+                    <p className="text-xs sm:text-sm font-medium text-[#18181B]">
                       Nenhum produto encontrado para &ldquo;{searchQuery.trim()}&rdquo;.
                     </p>
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="px-3.5 py-1.5 rounded-full bg-white border border-black/10 text-xs font-medium text-[#111111] hover:bg-black/5 cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full bg-white border border-black/10 text-xs font-medium text-[#18181B] hover:bg-black/5 cursor-pointer"
                     >
                       Mostrar sugestões
                     </button>
@@ -370,10 +372,11 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
                         key={product.id}
                         type="button"
                         onClick={() => {
-                          onToggleSearch();
+                          setInlineSearchFocused(false);
+                          if (searchOpen) onToggleSearch();
                           setQuickViewProduct(product);
                         }}
-                        className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#F6F6F4] hover:bg-[#ECEAE3] text-left transition-colors cursor-pointer"
+                        className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#F4F4F5] hover:bg-[#EAEAEB] text-left transition-colors cursor-pointer"
                       >
                         <div className="w-12 h-14 rounded-xl bg-white overflow-hidden shrink-0">
                           <SafeImage
@@ -383,11 +386,11 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[10px] text-[#777777] truncate">{product.category}</p>
-                          <p className="text-xs font-semibold text-[#111111] truncate">
+                          <p className="text-[10px] text-[#71717A] truncate">{product.category}</p>
+                          <p className="text-xs font-semibold text-[#18181B] truncate">
                             {product.name}
                           </p>
-                          <p className="text-xs font-mono font-semibold text-[#111111] tabular-nums mt-0.5">
+                          <p className="text-xs font-mono font-semibold text-[#18181B] tabular-nums mt-0.5">
                             {formatMoney(product.price, settings.currencySymbol)}
                           </p>
                         </div>

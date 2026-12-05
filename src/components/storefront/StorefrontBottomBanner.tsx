@@ -37,7 +37,7 @@ export const StorefrontBottomBanner: React.FC<StorefrontBottomBannerProps> = ({
   return (
     <section
       aria-label="Banner de pagamento na entrega"
-      className={compact ? 'bg-white pt-2 pb-5 sm:pb-6' : 'bg-white pt-2 pb-6 sm:pb-8'}
+      className={compact ? 'bg-[#FAFAFA] pt-2 pb-5 sm:pb-6' : 'bg-[#FAFAFA] pt-2 pb-6 sm:pb-8'}
     >
       {/* Single fixed-format full-bleed banner where complete photos rotate smoothly without dark effects */}
       <div className="w-full">
@@ -46,7 +46,7 @@ export const StorefrontBottomBanner: React.FC<StorefrontBottomBannerProps> = ({
             type="button"
             onClick={() => onShopNow(bottomBanner.targetCategory || 'Todos')}
             aria-label={currentSlide.caption || bottomBanner.title || 'Banner de entrega'}
-            className={`relative w-full block overflow-hidden bg-white cursor-pointer focus:outline-none ${
+            className={`relative w-full block overflow-hidden bg-[#FAFAFA] cursor-pointer focus:outline-none ${
               compact
                 ? 'h-[175px] sm:h-[230px] lg:h-[270px]'
                 : 'h-[210px] sm:h-[280px] lg:h-[340px] xl:h-[380px]'
@@ -101,7 +101,7 @@ export const StorefrontBottomBanner: React.FC<StorefrontBottomBannerProps> = ({
               <button
                 type="button"
                 onClick={() => onShopNow(bottomBanner.targetCategory || 'Todos')}
-                className="inline-flex items-center gap-1.5 px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-white text-[#111111] text-[11px] sm:text-xs font-semibold hover:bg-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-1.5 px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-white text-[#18181B] text-[11px] sm:text-xs font-semibold hover:bg-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
               >
                 <span>{bottomBanner.ctaText || fallbackBanner.ctaText}</span>
                 <ChevronsRight className="w-3.5 h-3.5" strokeWidth={2.2} />
@@ -122,7 +122,7 @@ export const StorefrontBottomBanner: React.FC<StorefrontBottomBannerProps> = ({
                   onClick={() => setActiveSlide(idx)}
                   aria-label={`Slide inferior ${idx + 1}`}
                   className={`h-1 rounded-full transition-all cursor-pointer ${
-                    active ? 'w-5 bg-[#111111]' : 'w-1.5 bg-black/20 hover:bg-black/40'
+                    active ? 'w-5 bg-[#2D2D2F]' : 'w-1.5 bg-black/20 hover:bg-black/40'
                   }`}
                 />
               );

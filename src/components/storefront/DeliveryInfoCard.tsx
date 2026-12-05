@@ -25,13 +25,15 @@ export const DeliveryInfoCard: React.FC<DeliveryInfoCardProps> = ({ contained = 
     }.`;
 
   const cardBody = (
-    <div className="rounded-2xl bg-[#F6F6F4] border border-black/[0.06] px-4 py-3 sm:px-5 sm:py-3.5 space-y-1 text-xs text-[#222222]">
-      <p className="flex items-center gap-2 font-medium leading-snug">
-        <Banknote className="w-3.5 h-3.5 text-[#111111] shrink-0" />
+    <div className="rounded-[20px] bg-[#F3F3F5] border border-black/[0.06] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-[#222222]">
+      <p className="flex items-center gap-2.5 font-semibold text-[#18181B] leading-snug">
+        <span className="w-7 h-7 rounded-full bg-[#2D2D2F] text-white flex items-center justify-center shrink-0">
+          <Banknote className="w-3.5 h-3.5" />
+        </span>
         <span>{line1}</span>
       </p>
-      <p className="flex items-center gap-2 text-[#555555] leading-snug tabular-nums">
-        <Truck className="w-3.5 h-3.5 text-[#111111] shrink-0" />
+      <p className="flex items-center gap-2 text-[#52525B] leading-snug tabular-nums">
+        <Truck className="w-3.5 h-3.5 text-[#2D2D2F] shrink-0" />
         <span>
           {line2}
           {shippingFee > 0
@@ -53,7 +55,7 @@ export const DeliveryInfoCard: React.FC<DeliveryInfoCardProps> = ({ contained = 
   return (
     <section
       aria-label="Resumo de pagamento na entrega e taxa de entrega"
-      className="bg-white pb-6 sm:pb-8"
+      className="bg-[#FAFAFA] pb-6 sm:pb-8"
     >
       <div className="max-w-[1366px] mx-auto px-4 sm:px-6 lg:px-8">{cardBody}</div>
     </section>

@@ -10,6 +10,7 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    background-color: #FAFAFA;
   }
 
   h1, h2, .font-display {
@@ -19,6 +20,14 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+.lunora-studio-grid {
+  background-color: #2D2D2F;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 @keyframes lunora-marquee {

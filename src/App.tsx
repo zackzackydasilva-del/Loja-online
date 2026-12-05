@@ -291,7 +291,7 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#111111]">
+    <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-[#18181B]">
       <StorefrontHeader
         onNavigateSection={navigateStoreSection}
         searchOpen={storeSearchOpen}

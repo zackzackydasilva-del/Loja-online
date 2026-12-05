@@ -25,7 +25,7 @@ export const StorefrontFooter: React.FC<StorefrontFooterProps> = ({ onNavigateCa
   };
 
   return (
-    <footer className="bg-white border-t border-black/[0.06] pt-10 lg:pt-12 pb-24 md:pb-12 text-[#111111]">
+    <footer className="bg-[#FAFAFA] border-t border-black/[0.06] pt-10 lg:pt-12 pb-28 md:pb-12 text-[#18181B]">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-black/[0.06]">
           <div className="md:col-span-5 space-y-2.5">
@@ -34,7 +34,7 @@ export const StorefrontFooter: React.FC<StorefrontFooterProps> = ({ onNavigateCa
           </div>
 
           <div className="md:col-span-3 space-y-2">
-            <p className="text-xs font-semibold text-[#111111]">Categorias</p>
+            <p className="text-xs font-semibold text-[#18181B]">Categorias</p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[#666666]">
               {[
                 'Todos',
@@ -47,7 +47,7 @@ export const StorefrontFooter: React.FC<StorefrontFooterProps> = ({ onNavigateCa
                   key={`${cat}-${idx}`}
                   type="button"
                   onClick={() => onNavigateCategory(cat)}
-                  className="hover:text-[#111111] cursor-pointer"
+                  className="hover:text-[#18181B] cursor-pointer"
                 >
                   {cat}
                 </button>
@@ -56,14 +56,14 @@ export const StorefrontFooter: React.FC<StorefrontFooterProps> = ({ onNavigateCa
           </div>
 
           <div className="md:col-span-4 space-y-2.5">
-            <p className="text-xs font-semibold text-[#111111]">{ft.newsletterTitle}</p>
+            <p className="text-xs font-semibold text-[#18181B]">{ft.newsletterTitle}</p>
             <p className="text-xs text-[#666666]">{ft.newsletterDescription}</p>
             {done ? (
-              <p className="text-xs font-medium text-[#111111]">Obrigado pela sua subscrição.</p>
+              <p className="text-xs font-medium text-[#18181B]">Obrigado pela sua subscrição.</p>
             ) : (
               <form
                 onSubmit={handleSubscribe}
-                className="flex items-center bg-[#F3F3F3] rounded-full overflow-hidden p-1"
+                className="flex items-center bg-[#EFEFF1] rounded-full overflow-hidden p-1"
               >
                 <input
                   type="email"
@@ -71,12 +71,12 @@ export const StorefrontFooter: React.FC<StorefrontFooterProps> = ({ onNavigateCa
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="O seu email"
-                  className="flex-1 bg-transparent px-3.5 py-1.5 text-xs text-[#111111] placeholder:text-[#888888] focus:outline-none"
+                  className="flex-1 bg-transparent px-3.5 py-1.5 text-xs text-[#18181B] placeholder:text-[#88888C] focus:outline-none"
                 />
                 <button
                   type="submit"
                   aria-label="Subscrever"
-                  className="w-8 h-8 rounded-full bg-[#111111] text-white flex items-center justify-center hover:bg-[#2C2C2C] transition-colors cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-full bg-[#2D2D2F] text-white flex items-center justify-center hover:bg-[#18181B] transition-colors cursor-pointer shrink-0"
                 >
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>

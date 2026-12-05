@@ -26,7 +26,7 @@ export const StorefrontHero: React.FC<StorefrontHeroProps> = ({ onShopNow }) => 
   }
 
   return (
-    <section id="top" className="bg-white pb-2">
+    <section id="top" className="bg-[#FAFAFA] pb-2">
       {/* Full-bleed edge-to-edge banner touching both left and right walls with zero corner whitespace */}
       <div className="relative w-full overflow-hidden bg-[#09090B] text-white h-[230px] sm:h-[300px] lg:h-[320px] xl:h-[350px]">
         {hasVisualSlides ? (
