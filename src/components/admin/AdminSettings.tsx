@@ -2741,6 +2741,22 @@ export const AdminSettings: React.FC = () => {
                       </div>
                     </div>
 
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#555552] mb-1">
+                        Emblema Vermelho no Topo dos Produtos desta Categoria (opcional)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={28}
+                        value={catItem.badgeText || ''}
+                        onChange={(e) =>
+                          updateCategoryFields(idx, { badgeText: e.target.value })
+                        }
+                        placeholder="Ex: 31% OFF ou 20% OFF"
+                        className="w-full bg-white border border-black/15 rounded-xl px-3 py-2 text-xs font-bold text-[#DC0000] uppercase focus:outline-none focus:border-[#1C1C1E]"
+                      />
+                    </div>
+
                     <label className="inline-flex items-center gap-2 text-xs text-[#1C1C1E] cursor-pointer">
                       <input
                         type="checkbox"

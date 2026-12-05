@@ -82,6 +82,17 @@ export const ProductDetailModal: React.FC = () => {
     return reviews.filter((r) => r.productId === quickViewProduct.id);
   }, [reviews, quickViewProduct]);
 
+  const categoryBadgeMap = useMemo(() => {
+    const map = new Map<string, string>();
+    (settings.storefrontConfig.categoryStripItems || []).forEach((item) => {
+      const badge = item.badgeText?.trim();
+      if (item.category && badge) {
+        map.set(item.category, badge);
+      }
+    });
+    return map;
+  }, [settings.storefrontConfig.categoryStripItems]);
+
   useEffect(() => {
     if (quickViewProduct) {
       setSelectedSize(quickViewProduct.sizes[0] || 'Único');
@@ -134,6 +145,7 @@ export const ProductDetailModal: React.FC = () => {
   const activeOption = colorOptions[activeColorIdx] || colorOptions[0];
   const hasMultipleColors = colorOptions.length > 1;
   const totalBagCount = cart.reduce((s, i) => s + i.quantity, 0);
+  const activeCategoryBadge = categoryBadgeMap.get(quickViewProduct.category) || '';
 
   const returnPolicyText =
     settings.storefrontConfig.policies?.returnPolicy?.trim() &&
@@ -267,28 +279,35 @@ export const ProductDetailModal: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
           {/* Left Photo Showcase matching Screen 3 */}
           <div className="lg:col-span-6 space-y-3">
-            <div className="relative w-full aspect-[4/5] rounded-[20px] sm:rounded-[24px] overflow-hidden bg-[#F4F4F4]">
+            <div className="relative w-full aspect-[4/5] rounded-[20px] sm:rounded-[24px] overflow-hidden bg-[#F4F4F4] p-2 sm:p-4 flex items-center justify-center">
               <SafeImage
                 src={activeOption?.image || quickViewProduct.image}
                 alt={quickViewProduct.name}
-                className="w-full h-full object-cover object-top transition-all duration-300"
+                className="w-full h-full object-contain object-center transition-all duration-300"
               />
 
               {/* Subtle Top Scrim for Brand & Rating Legibility */}
-              <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/30 to-transparent pointer-events-none" />
+              <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/45 via-black/15 to-transparent pointer-events-none" />
 
-              {/* Top-left Overlay: Brand + Star Rating */}
-              <div className="absolute top-3.5 left-4 z-10 text-white">
+              {/* Top-left Overlay: Brand + Star Rating + Category Red Badge */}
+              <div className="absolute top-3.5 left-4 z-10 text-white space-y-1">
                 <p className="text-xs sm:text-sm font-medium tracking-wider uppercase">
                   {wordmark}
                 </p>
-                <p className="inline-flex items-center gap-1 text-[11px] text-white/95 mt-0.5 tabular-nums">
+                <p className="inline-flex items-center gap-1 text-[11px] text-white/95 tabular-nums">
                   <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
                   <span className="font-semibold">{avgScore.toFixed(1)}</span>
                   {reviewTotalCount > 0 && (
                     <span className="text-white/80">({reviewTotalCount} avaliações)</span>
                   )}
                 </p>
+                {activeCategoryBadge && (
+                  <div>
+                    <span className="inline-block px-2 py-0.5 rounded-[4px] bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide shadow-xs">
+                      {activeCategoryBadge}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Top-right Overlay: "Visitar loja" White Pill */}
@@ -337,14 +356,14 @@ export const ProductDetailModal: React.FC = () => {
                       type="button"
                       onClick={() => setActiveColorIdx(idx)}
                       title={opt.name}
-                      className={`w-16 h-20 rounded-[10px] overflow-hidden bg-[#F4F4F4] shrink-0 transition-all cursor-pointer ${
+                      className={`w-16 h-20 rounded-[10px] overflow-hidden bg-[#F4F4F4] p-1 flex items-center justify-center shrink-0 transition-all cursor-pointer ${
                         active ? 'ring-2 ring-[#111111] ring-offset-2' : 'opacity-70 hover:opacity-100'
                       }`}
                     >
                       <SafeImage
                         src={opt.image}
                         alt={opt.name}
-                        className="w-full h-full object-cover object-top"
+                        className="w-full h-full object-contain object-center"
                       />
                     </button>
                   );
@@ -649,18 +668,24 @@ export const ProductDetailModal: React.FC = () => {
             <div className="flex items-stretch gap-3.5 sm:gap-5 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {otherProducts.slice(0, 8).map((other) => {
                 const saved = wishlist.includes(other.id);
+                const otherBadge = categoryBadgeMap.get(other.category);
                 return (
                   <article
                     key={`more-${other.id}`}
                     onClick={() => setQuickViewProduct(other)}
                     className="group w-[132px] sm:w-[175px] shrink-0 cursor-pointer flex flex-col"
                   >
-                    <div className="relative aspect-[4/5] rounded-[12px] overflow-hidden bg-[#F4F4F4]">
+                    <div className="relative aspect-[4/5] rounded-[12px] overflow-hidden bg-[#F4F4F4] p-1.5 flex items-center justify-center">
                       <SafeImage
                         src={other.image}
                         alt={other.name}
-                        className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                        className="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-[1.03]"
                       />
+                      {otherBadge && (
+                        <span className="absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded-[4px] bg-[#DC0000] text-white text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide leading-tight shadow-xs">
+                          {otherBadge}
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={(e) => {

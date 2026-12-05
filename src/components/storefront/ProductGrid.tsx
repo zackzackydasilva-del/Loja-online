@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
+  ChevronRight,
   Heart,
   Shirt,
   ShoppingBag,
@@ -133,6 +135,17 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     return names;
   }, [cfg.categoryStripItems]);
 
+  const categoryBadgeMap = useMemo(() => {
+    const map = new Map<string, string>();
+    (cfg.categoryStripItems || []).forEach((c) => {
+      const badge = c.badgeText?.trim();
+      if (c.category && badge) {
+        map.set(c.category, badge);
+      }
+    });
+    return map;
+  }, [cfg.categoryStripItems]);
+
   const heroMiniProducts = useMemo(() => {
     const featured = products.filter((p) => p.featured || p.isNew);
     const source = featured.length > 0 ? featured : products;
@@ -204,10 +217,122 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     }, 50);
   };
 
+  const isHorizontalCollectionMode =
+    !wishlistOnly && !searchQuery.trim() && selectedCategory === 'Todos';
+
+  const horizontalCategoryGroups = useMemo(() => {
+    if (!isHorizontalCollectionMode) return [];
+    const grouped = new Map<string, Product[]>();
+    for (const p of filteredProducts) {
+      const cat = p.category?.trim() || 'Outros';
+      const arr = grouped.get(cat);
+      if (arr) arr.push(p);
+      else grouped.set(cat, [p]);
+    }
+    const ordered: { category: string; items: Product[] }[] = [];
+    for (const tab of filterTabs) {
+      if (tab === 'Todos') continue;
+      const items = grouped.get(tab);
+      if (items && items.length > 0) {
+        ordered.push({ category: tab, items });
+        grouped.delete(tab);
+      }
+    }
+    for (const [category, items] of grouped.entries()) {
+      if (items.length > 0) {
+        ordered.push({ category, items });
+      }
+    }
+    return ordered;
+  }, [isHorizontalCollectionMode, filteredProducts, filterTabs]);
+
+  const renderHorizontalCategoryCard = (product: Product) => {
+    const isWishlisted = wishlist.includes(product.id);
+    const outOfStock = product.stock <= 0;
+    const redBadge = categoryBadgeMap.get(product.category);
+
+    return (
+      <article
+        key={product.id}
+        onClick={() => handleSelectCategory(product.category)}
+        className="group w-[46vw] sm:w-[220px] lg:w-[245px] shrink-0 cursor-pointer flex flex-col"
+      >
+        <div className="relative w-full aspect-[4/5] rounded-[12px] overflow-hidden bg-[#F4F4F4] p-1.5 flex items-center justify-center">
+          <SafeImage
+            src={product.image}
+            alt={product.name}
+            className="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+
+          {redBadge && (
+            <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-[4px] bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide leading-tight shadow-xs">
+              {redBadge}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleWishlist(product.id);
+            }}
+            aria-label={isWishlisted ? 'Remover dos favoritos' : 'Guardar nos favoritos'}
+            className="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-white shadow-xs flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+          >
+            <Heart
+              className={`w-3.5 h-3.5 ${
+                isWishlisted ? 'fill-[#EF4444] text-[#EF4444]' : 'text-[#EF4444]/80'
+              }`}
+              strokeWidth={1.8}
+            />
+          </button>
+
+          {outOfStock && (
+            <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-[4px] bg-white/90 text-[#111111] text-[10px] font-medium">
+              Esgotado
+            </span>
+          )}
+        </div>
+
+        <div className="pt-2.5 flex flex-col flex-1">
+          <h3 className="text-[13px] sm:text-sm font-normal text-[#111111] leading-snug line-clamp-1">
+            {product.name}
+          </h3>
+
+          <div className="flex items-baseline gap-2 mt-0.5 tabular-nums">
+            <span className="text-[13px] sm:text-sm font-semibold text-[#111111]">
+              {formatMoney(product.price, settings.currencySymbol)}
+            </span>
+            {product.originalPrice && product.originalPrice > product.price && (
+              <span className="text-[11px] text-[#9CA3AF] line-through">
+                {formatMoney(product.originalPrice, settings.currencySymbol)}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-2.5 flex items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleSelectCategory(product.category);
+              }}
+              className="inline-flex items-center justify-center gap-1 rounded-[4px] bg-[#111111] hover:bg-[#27272A] text-white text-[11px] sm:text-xs font-medium px-3 py-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>Ver Categoria</span>
+              <ChevronRight className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   const renderEditorialCard = (product: Product) => {
     const isWishlisted = wishlist.includes(product.id);
     const outOfStock = product.stock <= 0;
     const isJustAdded = addedCardId === product.id;
+    const redBadge = categoryBadgeMap.get(product.category);
 
     return (
       <article
@@ -216,15 +341,21 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         className="group cursor-pointer flex flex-col"
       >
         <div
-          className={`relative w-full rounded-[12px] overflow-hidden bg-[#F4F4F4] ${
+          className={`relative w-full rounded-[12px] overflow-hidden bg-[#F4F4F4] p-1.5 flex items-center justify-center ${
             isSingleColumn ? 'aspect-[4/5] min-h-[340px] sm:min-h-[460px]' : 'aspect-[4/5]'
           }`}
         >
           <SafeImage
             src={product.image}
             alt={product.name}
-            className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+            className="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-[1.03]"
           />
+
+          {redBadge && (
+            <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-[4px] bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide leading-tight shadow-xs">
+              {redBadge}
+            </span>
+          )}
 
           <button
             type="button"
@@ -349,7 +480,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                     }`}
                   >
                     <span
-                      className={`w-8 h-8 rounded-full overflow-hidden flex items-center justify-center shrink-0 ${
+                      className={`w-8 h-8 rounded-full overflow-hidden flex items-center justify-center shrink-0 p-0.5 ${
                         active ? 'bg-white/15 text-white' : 'bg-white text-[#111111]'
                       }`}
                     >
@@ -357,7 +488,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                         <SafeImage
                           src={item.image}
                           alt={item.label}
-                          className="w-full h-full object-cover object-top"
+                          className="w-full h-full object-contain object-center"
                         />
                       ) : (
                         <FallbackIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
@@ -471,18 +602,24 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 <div className="flex items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {heroMiniProducts.map((item) => {
                     const saved = wishlist.includes(item.id);
+                    const redBadge = categoryBadgeMap.get(item.category);
                     return (
                       <article
                         key={`hero-mini-${item.id}`}
                         onClick={() => setQuickViewProduct(item)}
                         className="group w-[112px] sm:w-[148px] lg:w-[164px] shrink-0 cursor-pointer flex flex-col"
                       >
-                        <div className="relative w-full aspect-[3/4] rounded-[10px] overflow-hidden bg-[#F4F4F4]">
+                        <div className="relative w-full aspect-[3/4] rounded-[10px] overflow-hidden bg-[#F4F4F4] p-1 flex items-center justify-center">
                           <SafeImage
                             src={item.image}
                             alt={item.name}
-                            className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]"
+                            className="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-[1.04]"
                           />
+                          {redBadge && (
+                            <span className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded-[4px] bg-[#DC0000] text-white text-[9px] font-extrabold uppercase tracking-wide leading-none shadow-xs">
+                              {redBadge}
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -521,6 +658,16 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       <div id="catalog-grid" ref={catalogSectionRef} className="space-y-4 scroll-mt-20">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
+            {!wishlistOnly && !searchQuery.trim() && selectedCategory !== 'Todos' && (
+              <button
+                type="button"
+                onClick={() => handleSelectCategory('Todos')}
+                aria-label="Voltar à Coleção Completa"
+                className="w-8 h-8 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            )}
             <h2 className="text-base sm:text-lg font-medium text-[#111111] truncate">
               {wishlistOnly
                 ? 'Os Seus Favoritos'
@@ -528,6 +675,14 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 ? 'Coleção Completa'
                 : selectedCategory}
             </h2>
+            {!wishlistOnly &&
+              !searchQuery.trim() &&
+              selectedCategory !== 'Todos' &&
+              categoryBadgeMap.get(selectedCategory) && (
+                <span className="px-2 py-0.5 rounded-[4px] bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide shrink-0">
+                  {categoryBadgeMap.get(selectedCategory)}
+                </span>
+              )}
             <span className="text-xs text-[#71717A] tabular-nums">
               ({filteredProducts.length})
             </span>
@@ -615,6 +770,44 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 ? 'Explorar Categorias'
                 : 'Ver Coleção Completa'}
             </button>
+          </div>
+        ) : filteredProducts.length > 0 && isHorizontalCollectionMode ? (
+          <div className="space-y-8">
+            {horizontalCategoryGroups.map((group) => {
+              const catBadge = categoryBadgeMap.get(group.category);
+              return (
+                <div key={`shelf-${group.category}`} className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h3 className="text-sm sm:text-base font-medium text-[#111111] truncate">
+                        {group.category}
+                      </h3>
+                      {catBadge && (
+                        <span className="px-2 py-0.5 rounded-[4px] bg-[#DC0000] text-white text-[10px] font-extrabold uppercase tracking-wide shrink-0">
+                          {catBadge}
+                        </span>
+                      )}
+                      <span className="text-xs text-[#71717A] tabular-nums">
+                        ({group.items.length})
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectCategory(group.category)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#111111] hover:underline underline-offset-4 cursor-pointer shrink-0"
+                    >
+                      <span>Ver Categoria</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-stretch gap-3.5 sm:gap-5 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {group.items.map((product) => renderHorizontalCategoryCard(product))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : filteredProducts.length > 0 ? (
           <div

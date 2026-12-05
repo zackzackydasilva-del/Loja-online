@@ -172,6 +172,7 @@ export interface CategoryStripItemConfig {
   category: ProductCategory;
   image: string;
   isSale?: boolean;
+  badgeText?: string;
 }
 
 export interface EditorialCardConfig {

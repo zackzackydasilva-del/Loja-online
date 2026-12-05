@@ -364,11 +364,11 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
                         }}
                         className="flex items-center gap-3 p-2.5 rounded-xl bg-[#F5F5F5] hover:bg-[#EAEAEA] text-left transition-colors cursor-pointer"
                       >
-                        <div className="w-12 h-14 rounded-lg bg-white overflow-hidden shrink-0">
+                        <div className="w-12 h-14 rounded-lg bg-white p-0.5 overflow-hidden shrink-0 flex items-center justify-center">
                           <SafeImage
                             src={product.image}
                             alt={product.name}
-                            className="w-full h-full object-cover object-top"
+                            className="w-full h-full object-contain object-center"
                           />
                         </div>
                         <div className="min-w-0 flex-1">
