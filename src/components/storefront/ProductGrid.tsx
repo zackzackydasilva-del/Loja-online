@@ -1,20 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
+  Check,
   Heart,
-  Plus,
-  Shirt,
-  ShoppingBag,
-  Sparkles,
-  Tag,
+  SlidersHorizontal,
+  Star,
+  Trash2,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { ASSETS } from '../../data/seedData';
 import { Product, ProductCategory } from '../../types/store';
 import { formatMoney } from '../../utils/currency';
 import { SafeImage } from '../SafeImage';
-import { DeliveryInfoCard } from './DeliveryInfoCard';
 
 interface ProductGridProps {
   wishlistOnly: boolean;
@@ -27,6 +23,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
 }) => {
   const {
     products,
+    reviews,
     isStoreLoaded,
     selectedCategory,
     setSelectedCategory,
@@ -34,34 +31,38 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     setSearchQuery,
     wishlist,
     toggleWishlist,
+    addToCart,
     setQuickViewProduct,
     settings,
   } = useStore();
 
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
-  const carouselRef = useRef<HTMLDivElement | null>(null);
-  const favSubPixelRef = useRef(0);
-  const isPointerOverFavRef = useRef(false);
-  const isDraggingFavRef = useRef(false);
-  const didDragFavRef = useRef(false);
-  const favDragStartXRef = useRef(0);
-  const favDragStartScrollLeftRef = useRef(0);
-  const favResumeTimerRef = useRef<number | null>(null);
-  const [favTouchPaused, setFavTouchPaused] = useState(false);
-
+  const [addedCardId, setAddedCardId] = useState<string | null>(null);
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
-  const highlightsViewportRef = useRef<HTMLDivElement | null>(null);
-  const subPixelScrollRef = useRef(0);
-  const isPointerOverHighlightsRef = useRef(false);
-  const isDraggingHighlightsRef = useRef(false);
-  const didDragHighlightsRef = useRef(false);
-  const dragStartXRef = useRef(0);
-  const dragStartScrollLeftRef = useRef(0);
-  const resumeTouchTimerRef = useRef<number | null>(null);
-  const [highlightsTouchPaused, setHighlightsTouchPaused] = useState(false);
 
   const cfg = settings.storefrontConfig;
+  const wordmark = (cfg.headerWordmark || settings.storeName || 'LUNORA').toUpperCase();
   const isSingleColumn = cfg.catalogLayout === 'single';
+
+  const heroImageSrc = useMemo(() => {
+    const slideWithImg = (cfg.heroSlides || []).find((s) => Boolean(s.image?.trim()));
+    if (slideWithImg?.image) return slideWithImg.image;
+    return ASSETS.heroWoman;
+  }, [cfg.heroSlides]);
+
+  const storeAverageRating = useMemo(() => {
+    if (reviews.length > 0) {
+      const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
+      return { score: avg.toFixed(1), count: reviews.length };
+    }
+    const rated = products.filter((p) => p.rating > 0);
+    if (rated.length > 0) {
+      const avg = rated.reduce((s, p) => s + p.rating, 0) / rated.length;
+      const count = rated.reduce((s, p) => s + (p.reviewCount || 0), 0);
+      return { score: avg.toFixed(1), count };
+    }
+    return { score: '4.8', count: 0 };
+  }, [reviews, products]);
 
   const filterTabs = useMemo<(ProductCategory | 'Todos')[]>(() => {
     const configured = (cfg.categoryStripItems || [])
@@ -71,29 +72,15 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     for (const c of configured) {
       if (!unique.includes(c)) unique.push(c);
     }
+    for (const p of products) {
+      const c = p.category?.trim();
+      if (c && !unique.includes(c)) unique.push(c);
+    }
     if (unique.length === 0) {
-      return ['Todos', 'Mulher', 'Homem', 'Vestidos', 'Tops', 'Calçado', 'Malas', 'Acessórios', 'Saldos'];
+      return ['Todos', 'Mulher', 'Homem', 'Vestidos', 'Tops', 'Calçado', 'Malas', 'Saldos'];
     }
     return ['Todos', ...unique];
-  }, [cfg.categoryStripItems]);
-
-  const categoryCircleItems = useMemo(() => {
-    const stripMap = new Map(
-      (cfg.categoryStripItems || []).map((item) => [item.category, item])
-    );
-    return filterTabs.map((cat) => {
-      const configured = stripMap.get(cat);
-      const firstMatchingProduct = products.find((p) =>
-        cat === 'Todos' ? Boolean(p.featured || p.isNew) : p.category === cat
-      );
-      return {
-        category: cat,
-        label: cat === 'Todos' ? 'Todos' : configured?.label || cat,
-        image: configured?.image || firstMatchingProduct?.image || '',
-        isSale: Boolean(configured?.isSale || cat === 'Saldos'),
-      };
-    });
-  }, [filterTabs, cfg.categoryStripItems, products]);
+  }, [cfg.categoryStripItems, products]);
 
   const saleCategoryNames = useMemo(() => {
     const names = new Set<string>(['Saldos']);
@@ -103,185 +90,11 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     return names;
   }, [cfg.categoryStripItems]);
 
-  const highlightsList = useMemo(
-    () => (Array.isArray(cfg.highlights) ? cfg.highlights.slice(0, 4) : []),
-    [cfg.highlights]
-  );
-
-  const highlightsRepeatPerHalf = useMemo(() => {
-    if (highlightsList.length === 0) return 0;
-    return Math.max(1, Math.ceil(8 / highlightsList.length));
-  }, [highlightsList.length]);
-
-  useEffect(() => {
-    if (highlightsList.length === 0) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-
-    let rafId = 0;
-    let lastTime = performance.now();
-    const speedPxPerSec = 105;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
-      lastTime = now;
-
-      const el = highlightsViewportRef.current;
-      if (
-        el &&
-        !highlightsTouchPaused &&
-        !isPointerOverHighlightsRef.current &&
-        !isDraggingHighlightsRef.current
-      ) {
-        const halfWidth = el.scrollWidth / 2;
-        if (halfWidth > 0) {
-          if (Math.abs(el.scrollLeft - subPixelScrollRef.current) > 2) {
-            subPixelScrollRef.current = el.scrollLeft;
-          }
-          subPixelScrollRef.current += speedPxPerSec * dt;
-          if (subPixelScrollRef.current >= halfWidth) {
-            subPixelScrollRef.current -= halfWidth;
-          }
-          el.scrollLeft = subPixelScrollRef.current;
-        }
-      } else if (el) {
-        subPixelScrollRef.current = el.scrollLeft;
-      }
-
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-    };
-  }, [highlightsList.length, highlightsTouchPaused]);
-
-  const handleHighlightsScrollWrap = () => {
-    const el = highlightsViewportRef.current;
-    if (!el) return;
-    const halfWidth = el.scrollWidth / 2;
-    if (halfWidth <= 0) return;
-    if (el.scrollLeft >= halfWidth) {
-      el.scrollLeft -= halfWidth;
-      subPixelScrollRef.current = el.scrollLeft;
-    }
-  };
-
-  const pauseHighlightsTemporarily = (ms = 2200) => {
-    if (resumeTouchTimerRef.current) {
-      window.clearTimeout(resumeTouchTimerRef.current);
-    }
-    setHighlightsTouchPaused(true);
-    resumeTouchTimerRef.current = window.setTimeout(() => {
-      setHighlightsTouchPaused(false);
-    }, ms);
-  };
-
-  const nudgeHighlights = (direction: -1 | 1) => {
-    const el = highlightsViewportRef.current;
-    if (!el) return;
-    pauseHighlightsTemporarily(2400);
-    const halfWidth = el.scrollWidth / 2;
-    const step = el.clientWidth < 640 ? 256 : 320;
-    if (direction < 0 && el.scrollLeft < step && halfWidth > step) {
-      el.scrollLeft += halfWidth;
-      subPixelScrollRef.current = el.scrollLeft;
-    }
-    el.scrollBy({ left: direction * step, behavior: 'smooth' });
-  };
-
-  const allProductsBadgeEnabled = cfg.allProductsBadge?.enabled !== false;
-  const allProductsBadgeText = (
-    cfg.allProductsBadge?.text ?? 'Semana da promoção'
-  ).trim();
-  const allProductsDiscountEnabled = cfg.allProductsDiscountBadge?.enabled !== false;
-  const allProductsDiscountText = (
-    cfg.allProductsDiscountBadge?.text ?? '-31%'
-  ).trim();
-  const promoTickerEnabled = cfg.promoTickerEnabled !== false;
-  const promoTickerText =
-    cfg.promoTickerText?.trim() ||
-    'PROMOÇÃO DE NATAL & BLACK FRIDAY · 31% DE DESCONTO EM TODOS OS PRODUTOS';
-
-  const favoriteCarouselProducts = useMemo(() => {
-    return products.filter((p) => Boolean(p.featured));
+  const heroMiniProducts = useMemo(() => {
+    const featured = products.filter((p) => p.featured || p.isNew);
+    const source = featured.length > 0 ? featured : products;
+    return source.slice(0, 6);
   }, [products]);
-
-  const favRepeatPerHalf = useMemo(() => {
-    if (favoriteCarouselProducts.length === 0) return 0;
-    return Math.max(1, Math.ceil(6 / favoriteCarouselProducts.length));
-  }, [favoriteCarouselProducts.length]);
-
-  useEffect(() => {
-    if (favoriteCarouselProducts.length <= 1) return;
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
-
-    let rafId = 0;
-    let lastTime = performance.now();
-    const speedPxPerSec = 52;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
-      lastTime = now;
-
-      const el = carouselRef.current;
-      if (
-        el &&
-        !favTouchPaused &&
-        !isPointerOverFavRef.current &&
-        !isDraggingFavRef.current
-      ) {
-        const halfWidth = el.scrollWidth / 2;
-        if (halfWidth > 0) {
-          if (Math.abs(el.scrollLeft - favSubPixelRef.current) > 2) {
-            favSubPixelRef.current = el.scrollLeft;
-          }
-          favSubPixelRef.current += speedPxPerSec * dt;
-          if (favSubPixelRef.current >= halfWidth) {
-            favSubPixelRef.current -= halfWidth;
-          }
-          el.scrollLeft = favSubPixelRef.current;
-        }
-      } else if (el) {
-        favSubPixelRef.current = el.scrollLeft;
-      }
-
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-    };
-  }, [favoriteCarouselProducts.length, favTouchPaused]);
-
-  const handleFavScrollWrap = () => {
-    const el = carouselRef.current;
-    if (!el || favoriteCarouselProducts.length <= 1) return;
-    const halfWidth = el.scrollWidth / 2;
-    if (halfWidth <= 0) return;
-    if (el.scrollLeft >= halfWidth) {
-      el.scrollLeft -= halfWidth;
-      favSubPixelRef.current = el.scrollLeft;
-    }
-  };
-
-  const pauseFavTemporarily = (ms = 2400) => {
-    if (favResumeTimerRef.current) {
-      window.clearTimeout(favResumeTimerRef.current);
-    }
-    setFavTouchPaused(true);
-    favResumeTimerRef.current = window.setTimeout(() => {
-      setFavTouchPaused(false);
-    }, ms);
-  };
 
   const filteredProducts = useMemo(() => {
     const normalizeText = (val: string) =>
@@ -299,12 +112,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       }
 
       const matchesCat =
-        terms.length > 0
+        terms.length > 0 || wishlistOnly
           ? true
           : selectedCategory === 'Todos'
-          ? wishlistOnly
-            ? true
-            : Boolean(p.featured || p.isNew)
+          ? true
           : saleCategoryNames.has(selectedCategory)
           ? Boolean(p.onSale || p.originalPrice || p.category === selectedCategory)
           : p.category === selectedCategory;
@@ -323,59 +134,50 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     return list;
   }, [products, selectedCategory, saleCategoryNames, searchQuery, sortBy, wishlistOnly, wishlist]);
 
-  const handleQuickAdd = (e: React.MouseEvent, product: Product) => {
+  const handleQuickAddToBag = (e: React.MouseEvent, product: Product) => {
     e.stopPropagation();
-    setQuickViewProduct(product);
+    if (product.stock <= 0) return;
+    const defaultSize = product.sizes?.[0] || 'Único';
+    addToCart(product.id, defaultSize, 1);
+    setAddedCardId(product.id);
+    window.setTimeout(() => {
+      setAddedCardId((prev) => (prev === product.id ? null : prev));
+    }, 1500);
   };
 
-  const scrollCarousel = (direction: 'left' | 'right') => {
-    const el = carouselRef.current;
-    if (!el) return;
-    pauseFavTemporarily(2600);
-    const halfWidth = favoriteCarouselProducts.length > 1 ? el.scrollWidth / 2 : 0;
-    const step = Math.max(260, Math.round(el.clientWidth * 0.65));
-    if (direction === 'left' && el.scrollLeft < step && halfWidth > step) {
-      el.scrollLeft += halfWidth;
-      favSubPixelRef.current = el.scrollLeft;
-    }
-    el.scrollBy({
-      left: direction === 'left' ? -step : step,
-      behavior: 'smooth',
-    });
-  };
-
-  const handleSelectCircleCategory = (cat: ProductCategory | 'Todos') => {
+  const handleSelectCategory = (cat: ProductCategory | 'Todos') => {
     if (wishlistOnly) onResetView();
     setSelectedCategory(cat);
-    window.setTimeout(() => {
-      catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
   };
 
-  const renderProductCard = (
-    product: Product,
-    index: number,
-    singleColumn = false
-  ) => {
+  const scrollToCatalog = () => {
+    catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const renderEditorialCard = (product: Product) => {
     const isWishlisted = wishlist.includes(product.id);
     const outOfStock = product.stock <= 0;
-    // Screen 1 alternating light / dark charcoal studio contrast in multi-column grid
-    const isDarkStudio = !singleColumn && index % 4 === 1;
-    const sizesPreview =
-      product.sizes && product.sizes.length > 0 ? product.sizes.slice(0, 4).join(' · ') : 'Tamanho Único';
+    const isJustAdded = addedCardId === product.id;
 
     return (
       <article
         key={product.id}
         onClick={() => setQuickViewProduct(product)}
-        className={`group cursor-pointer rounded-[24px] flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-          isDarkStudio
-            ? 'lunora-studio-grid text-white border border-black/15'
-            : 'bg-[#F3F3F5] text-[#18181B] border border-black/[0.04]'
-        } ${singleColumn ? 'p-4 sm:p-6 pb-5 sm:pb-7' : 'p-3 sm:p-4 pb-4 sm:pb-5'}`}
+        className="group cursor-pointer flex flex-col"
       >
-        {/* Top Row: Wishlist Heart + Status or Promo Seal completely clear of the product photo */}
-        <div className="flex items-center justify-between gap-2 mb-2.5">
+        {/* Clean Light Studio Frame (#F4F4F4) */}
+        <div
+          className={`relative w-full rounded-[12px] overflow-hidden bg-[#F4F4F4] ${
+            isSingleColumn ? 'aspect-[4/5] min-h-[340px] sm:min-h-[460px]' : 'aspect-[4/5]'
+          }`}
+        >
+          <SafeImage
+            src={product.image}
+            alt={product.name}
+            className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+
+          {/* Top-right white circular heart button matching Screen 2 */}
           <button
             type="button"
             onClick={(e) => {
@@ -383,667 +185,313 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               toggleWishlist(product.id);
             }}
             aria-label={isWishlisted ? 'Remover dos favoritos' : 'Guardar nos favoritos'}
-            className={`w-8 h-8 rounded-full flex items-center justify-center shadow-xs hover:scale-105 transition-transform cursor-pointer shrink-0 ${
-              isDarkStudio
-                ? 'bg-white/15 text-white hover:bg-white/25'
-                : 'bg-[#2D2D2F] text-white'
-            }`}
+            className="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-white shadow-xs flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
           >
             <Heart
-              className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-current' : ''}`}
-              strokeWidth={1.9}
+              className={`w-3.5 h-3.5 ${
+                isWishlisted
+                  ? 'fill-[#EF4444] text-[#EF4444]'
+                  : 'text-[#EF4444]/80'
+              }`}
+              strokeWidth={1.8}
             />
           </button>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {outOfStock && (
-              <span
-                className={`text-[11px] font-medium ${
-                  isDarkStudio ? 'text-white/70' : 'text-[#71717A]'
-                }`}
-              >
-                Esgotado
-              </span>
-            )}
-            {allProductsDiscountEnabled && allProductsDiscountText ? (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[11px] sm:text-xs font-extrabold tracking-wide uppercase tabular-nums whitespace-nowrap">
-                {allProductsDiscountText}
-              </span>
-            ) : !outOfStock && product.onSale ? (
-              <span className="text-[11px] font-semibold">Saldos</span>
-            ) : !outOfStock ? (
-              <span
-                className={`text-[11px] ${
-                  isDarkStudio ? 'text-white/70' : 'text-[#71717A]'
-                }`}
-              >
-                {product.category}
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Full Uncropped Product Image Area */}
-        <div
-          className={`w-full rounded-[18px] overflow-hidden bg-white flex items-center justify-center ${
-            singleColumn
-              ? 'aspect-[4/5] min-h-[380px] sm:min-h-[480px] p-2 sm:p-3 mb-4'
-              : 'aspect-[3/4] p-1.5 sm:p-2 mb-3.5'
-          }`}
-        >
-          <SafeImage
-            src={product.image}
-            alt={product.name}
-            className="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-[1.03]"
-          />
-        </div>
-
-        {/* Product Info & Price Bar cleanly BELOW the photo */}
-        <div className={`mt-auto text-center px-1 ${singleColumn ? 'space-y-2.5' : 'space-y-1.5'}`}>
-          {allProductsBadgeEnabled && allProductsBadgeText && (
-            <div className="flex justify-center pb-0.5">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#DC0000] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap">
-                {allProductsBadgeText}
-              </span>
-            </div>
+          {outOfStock && (
+            <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-[4px] bg-white/90 text-[#111111] text-[10px] font-medium">
+              Esgotado
+            </span>
           )}
+        </div>
 
-          <h3
-            className={`font-semibold leading-snug line-clamp-2 flex items-center justify-center ${
-              singleColumn ? 'text-base sm:text-lg' : 'text-[13px] sm:text-[15px] min-h-[2.4em]'
-            }`}
-          >
+        {/* Clean Unboxed White Editorial Metadata & Rectangular Black CTA */}
+        <div className="pt-2.5 flex flex-col flex-1">
+          <h3 className="text-[13px] sm:text-sm font-normal text-[#111111] leading-snug line-clamp-1">
             {product.name}
           </h3>
 
-          <p
-            className={`text-[10px] sm:text-[11px] truncate ${
-              isDarkStudio ? 'text-white/70' : 'text-[#71717A]'
-            }`}
-          >
-            Tamanhos: {sizesPreview}
-          </p>
-
-          <div className="flex items-center justify-center gap-2 tabular-nums pt-0.5">
-            <span
-              className={`font-mono font-semibold ${
-                singleColumn ? 'text-sm sm:text-base' : 'text-xs sm:text-sm'
-              }`}
-            >
+          <div className="flex items-baseline gap-2 mt-0.5 tabular-nums">
+            <span className="text-[13px] sm:text-sm font-semibold text-[#111111]">
               {formatMoney(product.price, settings.currencySymbol)}
             </span>
-            {product.originalPrice && (
-              <span
-                className={`font-mono line-through ${
-                  isDarkStudio ? 'text-white/50' : 'text-[#88888C]'
-                } ${singleColumn ? 'text-xs sm:text-sm' : 'text-[11px]'}`}
-              >
+            {product.originalPrice && product.originalPrice > product.price && (
+              <span className="text-[11px] text-[#9CA3AF] line-through">
                 {formatMoney(product.originalPrice, settings.currencySymbol)}
               </span>
             )}
           </div>
 
-          <button
-            type="button"
-            disabled={outOfStock}
-            onClick={(e) => handleQuickAdd(e, product)}
-            className={`w-full rounded-full font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 transition-colors cursor-pointer mt-1 ${
-              isDarkStudio
-                ? 'bg-white text-[#18181B] hover:bg-[#F4F4F5]'
-                : 'bg-[#2D2D2F] text-white hover:bg-[#18181B]'
-            } ${singleColumn ? 'py-2.5 sm:py-3 px-4 text-xs sm:text-sm' : 'py-2 px-3 text-[11px] sm:text-xs'}`}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{outOfStock ? 'Indisponível' : 'Comprar Agora'}</span>
-          </button>
+          <div className="mt-2.5 flex items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={outOfStock}
+              onClick={(e) => handleQuickAddToBag(e, product)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-[4px] bg-[#111111] hover:bg-[#27272A] text-white text-[11px] sm:text-xs font-medium px-3 py-1.5 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {isJustAdded ? (
+                <>
+                  <Check className="w-3 h-3" />
+                  <span>Adicionado</span>
+                </>
+              ) : (
+                <span>{outOfStock ? 'Indisponível' : 'Adicionar ao Saco'}</span>
+              )}
+            </button>
+
+            {wishlistOnly && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleWishlist(product.id);
+                }}
+                aria-label={`Remover ${product.name} dos favoritos`}
+                className="w-7 h-7 rounded-[4px] text-[#71717A] hover:text-[#111111] hover:bg-[#F5F5F5] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
         </div>
       </article>
     );
   };
 
   return (
-    <section id="catalog" className="pt-3 lg:pt-5 pb-10 lg:pb-12 space-y-7 lg:space-y-9">
-      {/* CIRCULAR CATEGORY STRIP matching Screen 1 of the design */}
-      {categoryCircleItems.length > 0 && (
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-start gap-3.5 sm:gap-5 overflow-x-auto pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {categoryCircleItems.map((item, idx) => {
-              const active = !wishlistOnly && selectedCategory === item.category;
-              const FallbackIcon =
-                idx === 0
-                  ? Sparkles
-                  : item.isSale
-                  ? Tag
-                  : idx % 2 === 1
-                  ? Shirt
-                  : ShoppingBag;
-
-              return (
-                <button
-                  key={item.category}
-                  type="button"
-                  onClick={() => handleSelectCircleCategory(item.category)}
-                  className="group flex flex-col items-center gap-1.5 shrink-0 w-[64px] sm:w-[74px] cursor-pointer"
-                >
-                  <span
-                    className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center overflow-hidden transition-all duration-200 ${
-                      active
-                        ? 'bg-[#2D2D2F] text-white ring-2 ring-[#2D2D2F] ring-offset-2 ring-offset-[#FAFAFA] shadow-sm scale-[1.03]'
-                        : 'bg-[#F0F0F2] text-[#2D2D2F] border border-black/[0.06] group-hover:bg-[#E4E4E7]'
-                    }`}
-                  >
-                    {item.image ? (
-                      <SafeImage
-                        src={item.image}
-                        alt={item.label}
-                        className="w-full h-full object-cover object-center"
-                      />
-                    ) : (
-                      <FallbackIcon className="w-5 h-5" strokeWidth={1.8} />
-                    )}
-                  </span>
-                  <span
-                    className={`text-[11px] leading-tight text-center truncate w-full transition-colors ${
-                      active
-                        ? 'font-bold text-[#18181B]'
-                        : 'font-medium text-[#71717A] group-hover:text-[#18181B]'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* HORIZONTAL CAROUSEL: "As Nossas Escolhas Favoritas" (Image + Basic Description ONLY, No Prices) */}
-      {(favoriteCarouselProducts.length > 0 || !isStoreLoaded) && (
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <h2 className="text-[17px] sm:text-xl lg:text-2xl font-semibold text-[#18181B] tracking-tight">
-              {cfg.catalogTitle || 'As Nossas Escolhas Favoritas'}
-            </h2>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {favoriteCarouselProducts.length > 1 && (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => scrollCarousel('left')}
-                    aria-label="Rolar para a esquerda"
-                    className="w-8 h-8 rounded-full bg-[#EFEFF1] hover:bg-[#2D2D2F] hover:text-white text-[#18181B] flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollCarousel('right')}
-                    aria-label="Rolar para a direita"
-                    className="w-8 h-8 rounded-full bg-[#EFEFF1] hover:bg-[#2D2D2F] hover:text-white text-[#18181B] flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
+    <section
+      id="catalog"
+      className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-12 space-y-7 sm:space-y-9"
+    >
+      {/* SCREEN 1 TOP: "Escolher por categoria" + Editorial Typographic Marks + Hero Banner */}
+      {!wishlistOnly && !searchQuery.trim() && (
+        <div className="space-y-5">
+          {/* Editorial Category Typographic Strip matching Screen 1 */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[13px] sm:text-sm font-medium text-[#111111]">
+                Escolher por categoria
+              </h2>
               <button
                 type="button"
                 onClick={() => {
-                  onResetView();
-                  setSelectedCategory('Todos');
-                  setSearchQuery('');
-                  window.setTimeout(() => {
-                    catalogSectionRef.current?.scrollIntoView({
-                      behavior: 'smooth',
-                      block: 'start',
-                    });
-                  }, 60);
+                  handleSelectCategory('Todos');
+                  scrollToCatalog();
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-black/10 text-xs font-semibold text-[#18181B] hover:border-[#2D2D2F] transition-colors whitespace-nowrap shrink-0 cursor-pointer ml-1"
+                className="text-xs text-[#71717A] hover:text-[#111111] transition-colors cursor-pointer"
               >
-                <span>Ver Todos</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                Ver todas
               </button>
             </div>
-          </div>
 
-          {favoriteCarouselProducts.length === 0 && !isStoreLoaded ? (
-            <div className="flex items-stretch gap-4 sm:gap-5 overflow-hidden pb-2">
-              {[0, 1, 2, 3].map((idx) => (
-                <div
-                  key={`skel-card-${idx}`}
-                  className="w-[62%] sm:w-[40%] md:w-[29%] lg:w-[23.5%] shrink-0 rounded-[24px] bg-[#F3F3F5] p-3 space-y-2.5 animate-pulse"
-                >
-                  <div className="w-full aspect-[3/4] rounded-[18px] bg-white/80" />
-                  <div className="h-3.5 w-3/4 mx-auto rounded-full bg-black/8" />
-                  <div className="h-3 w-5/6 mx-auto rounded-full bg-black/6" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div
-              ref={carouselRef}
-              onScroll={handleFavScrollWrap}
-              onWheel={() => pauseFavTemporarily(2200)}
-              onDragStart={(e) => e.preventDefault()}
-              onMouseEnter={() => {
-                isPointerOverFavRef.current = true;
-              }}
-              onMouseLeave={() => {
-                isPointerOverFavRef.current = false;
-                isDraggingFavRef.current = false;
-              }}
-              onMouseDown={(e) => {
-                const el = carouselRef.current;
-                if (!el) return;
-                isDraggingFavRef.current = true;
-                didDragFavRef.current = false;
-                favDragStartXRef.current = e.clientX;
-                favDragStartScrollLeftRef.current = el.scrollLeft;
-              }}
-              onMouseMove={(e) => {
-                const el = carouselRef.current;
-                if (!el || !isDraggingFavRef.current) return;
-                const deltaX = e.clientX - favDragStartXRef.current;
-                if (Math.abs(deltaX) > 6) {
-                  didDragFavRef.current = true;
-                }
-                const halfWidth =
-                  favoriteCarouselProducts.length > 1 ? el.scrollWidth / 2 : 0;
-                let nextScroll = favDragStartScrollLeftRef.current - deltaX;
-                if (halfWidth > 0) {
-                  if (nextScroll < 0) {
-                    nextScroll += halfWidth;
-                    favDragStartScrollLeftRef.current += halfWidth;
-                  } else if (nextScroll >= halfWidth) {
-                    nextScroll -= halfWidth;
-                    favDragStartScrollLeftRef.current -= halfWidth;
-                  }
-                }
-                el.scrollLeft = nextScroll;
-                favSubPixelRef.current = el.scrollLeft;
-              }}
-              onMouseUp={() => {
-                isDraggingFavRef.current = false;
-                window.setTimeout(() => {
-                  didDragFavRef.current = false;
-                }, 0);
-              }}
-              onTouchStart={() => {
-                if (favResumeTimerRef.current) {
-                  window.clearTimeout(favResumeTimerRef.current);
-                }
-                setFavTouchPaused(true);
-              }}
-              onTouchEnd={() => {
-                pauseFavTemporarily(2200);
-              }}
-              className="flex items-stretch overflow-x-auto pb-2 select-none cursor-grab active:cursor-grabbing [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {(favoriteCarouselProducts.length > 1 ? [0, 1] : [0]).map((halfIdx) => (
-                <div
-                  key={halfIdx}
-                  aria-hidden={halfIdx === 1}
-                  className="flex items-stretch gap-4 sm:gap-5 pr-4 sm:pr-5 shrink-0"
-                >
-                  {Array.from({
-                    length: favoriteCarouselProducts.length > 1 ? favRepeatPerHalf : 1,
-                  }).flatMap((_, repIdx) =>
-                    favoriteCarouselProducts.map((product, prodIdx) => {
-                      const basicDescription =
-                        product.description?.trim() ||
-                        [product.category, product.material].filter(Boolean).join(' · ');
-                      const isDarkFav = prodIdx % 2 === 1;
-
-                      return (
-                        <article
-                          key={`${halfIdx}-${repIdx}-${product.id}`}
-                          onClick={() => {
-                            if (didDragFavRef.current) return;
-                            setQuickViewProduct(product);
-                          }}
-                          className={`group w-[58vw] sm:w-[240px] md:w-[260px] lg:w-[275px] shrink-0 rounded-[24px] p-2.5 sm:p-3 flex flex-col cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-                            isDarkFav
-                              ? 'lunora-studio-grid text-white border border-black/15'
-                              : 'bg-[#F3F3F5] text-[#18181B] border border-black/[0.04]'
-                          }`}
-                        >
-                          <div className="w-full aspect-[3/4] rounded-[18px] overflow-hidden bg-white p-1.5 flex items-center justify-center mb-2.5">
-                            <SafeImage
-                              src={product.image}
-                              alt={product.name}
-                              draggable={false}
-                              className="w-full h-full object-contain object-center pointer-events-none transition-transform duration-300 group-hover:scale-[1.03]"
-                            />
-                          </div>
-
-                          <div className="px-1.5 pb-1 text-center space-y-1">
-                            <h3 className="text-xs sm:text-sm font-semibold line-clamp-1">
-                              {product.name}
-                            </h3>
-                            {basicDescription && (
-                              <p
-                                className={`text-[11px] sm:text-xs leading-snug line-clamp-2 ${
-                                  isDarkFav ? 'text-white/75' : 'text-[#71717A]'
-                                }`}
-                              >
-                                {basicDescription}
-                              </p>
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* RED PROMO MARQUEE STRIP BELOW FAVORITE PRODUCTS */}
-      {promoTickerEnabled && promoTickerText && (
-        <div
-          aria-label="Promoção de Natal e Black Friday"
-          className="w-full bg-[#DC0000] text-white py-3 sm:py-4 overflow-hidden select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-1px_0_rgba(0,0,0,0.12)]"
-        >
-          <div className="lunora-marquee-track">
-            {[0, 1].map((loopIdx) => (
-              <div key={loopIdx} className="flex shrink-0 items-center">
-                {[0, 1, 2, 3].map((copyIdx) => (
-                  <span
-                    key={`${loopIdx}-${copyIdx}`}
-                    className="whitespace-nowrap px-8 sm:px-14 text-sm sm:text-xl lg:text-2xl font-extrabold uppercase tracking-wider text-white"
-                  >
-                    {promoTickerText}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8 lg:space-y-10">
-        {/* CARTÃO DE PAGAMENTO NA ENTREGA & TAXA DE ENTREGA POR CIMA DA SESSÃO DESTAQUES */}
-        <DeliveryInfoCard contained />
-
-        {/* CUSTOM VITRINE HIGHLIGHTS MARQUEE INTERATIVO */}
-        {highlightsList.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#71717A]">
-                Destaques
-              </span>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => nudgeHighlights(-1)}
-                  aria-label="Rolar destaques para a esquerda"
-                  className="w-8 h-8 rounded-full bg-[#EFEFF1] hover:bg-[#2D2D2F] hover:text-white text-[#18181B] flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => nudgeHighlights(1)}
-                  aria-label="Rolar destaques para a direita"
-                  className="w-8 h-8 rounded-full bg-[#EFEFF1] hover:bg-[#2D2D2F] hover:text-white text-[#18181B] flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div
-              ref={highlightsViewportRef}
-              onScroll={handleHighlightsScrollWrap}
-              onWheel={() => pauseHighlightsTemporarily(2000)}
-              onDragStart={(e) => e.preventDefault()}
-              onMouseEnter={() => {
-                isPointerOverHighlightsRef.current = true;
-              }}
-              onMouseLeave={() => {
-                isPointerOverHighlightsRef.current = false;
-                isDraggingHighlightsRef.current = false;
-              }}
-              onMouseDown={(e) => {
-                const el = highlightsViewportRef.current;
-                if (!el) return;
-                isDraggingHighlightsRef.current = true;
-                didDragHighlightsRef.current = false;
-                dragStartXRef.current = e.clientX;
-                dragStartScrollLeftRef.current = el.scrollLeft;
-              }}
-              onMouseMove={(e) => {
-                const el = highlightsViewportRef.current;
-                if (!el || !isDraggingHighlightsRef.current) return;
-                const deltaX = e.clientX - dragStartXRef.current;
-                if (Math.abs(deltaX) > 6) {
-                  didDragHighlightsRef.current = true;
-                }
-                const halfWidth = el.scrollWidth / 2;
-                let nextScroll = dragStartScrollLeftRef.current - deltaX;
-                if (halfWidth > 0) {
-                  if (nextScroll < 0) {
-                    nextScroll += halfWidth;
-                    dragStartScrollLeftRef.current += halfWidth;
-                  } else if (nextScroll >= halfWidth) {
-                    nextScroll -= halfWidth;
-                    dragStartScrollLeftRef.current -= halfWidth;
-                  }
-                }
-                el.scrollLeft = nextScroll;
-                subPixelScrollRef.current = el.scrollLeft;
-              }}
-              onMouseUp={() => {
-                isDraggingHighlightsRef.current = false;
-                window.setTimeout(() => {
-                  didDragHighlightsRef.current = false;
-                }, 0);
-              }}
-              onTouchStart={() => {
-                if (resumeTouchTimerRef.current) {
-                  window.clearTimeout(resumeTouchTimerRef.current);
-                }
-                setHighlightsTouchPaused(true);
-              }}
-              onTouchEnd={() => {
-                pauseHighlightsTemporarily(2000);
-              }}
-              className="flex items-start overflow-x-auto pb-1 select-none cursor-grab active:cursor-grabbing [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {[0, 1].map((halfIdx) => (
-                <div
-                  key={halfIdx}
-                  aria-hidden={halfIdx === 1}
-                  className="flex items-start gap-5 sm:gap-7 pr-5 sm:pr-7 shrink-0"
-                >
-                  {Array.from({ length: highlightsRepeatPerHalf }).flatMap((_, repIdx) =>
-                    highlightsList.map((hl) => {
-                      const hasImg = Boolean(hl.image && hl.image.trim());
-
-                      return (
-                        <article
-                          key={`${halfIdx}-${repIdx}-${hl.id}`}
-                          onClick={() => {
-                            if (didDragHighlightsRef.current) return;
-                            if (wishlistOnly) onResetView();
-                            if (searchQuery) setSearchQuery('');
-                            setSelectedCategory(hl.targetCategory || 'Todos');
-                            window.setTimeout(() => {
-                              catalogSectionRef.current?.scrollIntoView({
-                                behavior: 'smooth',
-                                block: 'start',
-                              });
-                            }, 60);
-                          }}
-                          className="group flex flex-col items-center text-center w-[148px] sm:w-[176px] lg:w-[196px] shrink-0 cursor-pointer pt-1"
-                        >
-                          <div className="w-[140px] h-[140px] sm:w-[168px] sm:h-[168px] lg:w-[188px] lg:h-[188px] rounded-full overflow-hidden bg-[#EFEFF1] ring-1 ring-black/10 group-hover:ring-2 group-hover:ring-[#2D2D2F] shadow-sm transition-all duration-200 group-hover:-translate-y-0.5 flex items-center justify-center">
-                            {hasImg ? (
-                              <SafeImage
-                                src={hl.image}
-                                alt={hl.title}
-                                draggable={false}
-                                className="w-full h-full object-cover object-center pointer-events-none transition-transform duration-300 group-hover:scale-105"
-                              />
-                            ) : (
-                              <span className="text-lg font-serif font-semibold text-[#52525B]">
-                                {hl.title.slice(0, 2).toUpperCase()}
-                              </span>
-                            )}
-                          </div>
-
-                          <h3 className="mt-2.5 sm:mt-3 px-1 text-xs sm:text-sm font-semibold leading-snug text-[#18181B] line-clamp-2 group-hover:underline decoration-black/40 underline-offset-4">
-                            {hl.title}
-                          </h3>
-                        </article>
-                      );
-                    })
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* FILTERABLE CATALOG GRID SECTION */}
-        <div id="catalog-grid" ref={catalogSectionRef} className="space-y-4 scroll-mt-24">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {filterTabs.map((cat) => {
-                const active = !wishlistOnly && selectedCategory === cat;
-                const label = cat === 'Todos' ? 'Novidades & Destaques' : cat;
+            <div className="flex items-center justify-between sm:justify-start gap-5 sm:gap-8 overflow-x-auto pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {filterTabs.map((cat, idx) => {
+                const active = selectedCategory === cat;
+                const useSerifWordmark = idx % 2 === 1;
                 return (
                   <button
                     key={cat}
                     type="button"
-                    onClick={() => {
-                      if (wishlistOnly) onResetView();
-                      setSelectedCategory(cat);
-                    }}
-                    className={`px-4 py-2 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    onClick={() => handleSelectCategory(cat)}
+                    className={`shrink-0 pb-1 transition-all cursor-pointer whitespace-nowrap border-b-2 ${
+                      useSerifWordmark
+                        ? 'font-serif text-[15px] sm:text-base uppercase tracking-[0.14em]'
+                        : 'font-sans text-[13px] sm:text-sm uppercase tracking-[0.12em] font-semibold'
+                    } ${
                       active
-                        ? 'bg-[#2D2D2F] text-white'
-                        : 'bg-[#EFEFF1] text-[#3F3F46] hover:bg-[#E4E4E7]'
+                        ? 'border-[#111111] text-[#111111]'
+                        : 'border-transparent text-[#52525B] hover:text-[#111111]'
                     }`}
                   >
-                    {label}
+                    {cat === 'Todos' ? 'Coleção' : cat}
                   </button>
                 );
               })}
             </div>
-
-            {products.length > 0 && (
-              <div className="hidden sm:flex items-center gap-3 shrink-0">
-                <span className="hidden lg:inline text-xs text-[#71717A] font-mono tabular-nums">
-                  {filteredProducts.length}{' '}
-                  {filteredProducts.length === 1 ? 'artigo' : 'artigos'}
-                </span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                  aria-label="Ordenar produtos"
-                  className="bg-[#EFEFF1] rounded-full px-3.5 py-2 text-xs font-semibold text-[#18181B] focus:outline-none cursor-pointer shrink-0"
-                >
-                  <option value="featured">Destaques</option>
-                  <option value="price-asc">Menor Preço</option>
-                  <option value="price-desc">Maior Preço</option>
-                </select>
-              </div>
-            )}
           </div>
 
-          {searchQuery.trim() && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F3F3F5] px-4 py-2.5 text-xs">
-              <span className="text-[#18181B]">
-                Resultados da pesquisa para{' '}
-                <strong className="font-semibold">&ldquo;{searchQuery.trim()}&rdquo;</strong> (
-                {filteredProducts.length}{' '}
-                {filteredProducts.length === 1 ? 'produto' : 'produtos'})
-              </span>
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="font-medium text-[#52525B] hover:text-[#18181B] underline underline-offset-4 cursor-pointer"
-              >
-                Limpar pesquisa
-              </button>
-            </div>
-          )}
+          {/* Full-Bleed Editorial Magazine Hero Card with Embedded Mini Product Strip (Screen 1) */}
+          <div className="relative w-full rounded-[22px] sm:rounded-[28px] overflow-hidden bg-[#D9D6D0] min-h-[440px] sm:min-h-[520px] lg:min-h-[580px] flex flex-col justify-between">
+            <SafeImage
+              src={heroImageSrc}
+              alt={cfg.heroTitle || settings.storeName}
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-black/80 pointer-events-none" />
 
-          {wishlistOnly && (
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[#18181B]">
-                Favoritos ({filteredProducts.length})
-              </h3>
-              <button
-                type="button"
-                onClick={onResetView}
-                className="text-xs font-medium text-[#52525B] hover:text-[#18181B] cursor-pointer"
-              >
-                Mostrar todo o catálogo
-              </button>
-            </div>
-          )}
+            {/* Hero Top Bar: Brand + Star Rating Left / "Visitar loja" White Pill Right */}
+            <div className="relative z-10 flex items-start justify-between gap-3 p-4 sm:p-6">
+              <div className="text-white">
+                <p className="font-sans text-xs sm:text-sm font-medium tracking-wider uppercase">
+                  {wordmark}
+                </p>
+                <p className="inline-flex items-center gap-1 text-[11px] sm:text-xs text-white/90 mt-0.5 tabular-nums">
+                  <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
+                  <span className="font-semibold">{storeAverageRating.score}</span>
+                  {storeAverageRating.count > 0 && (
+                    <span className="text-white/75">({storeAverageRating.count} avaliações)</span>
+                  )}
+                </p>
+              </div>
 
-          {filteredProducts.length === 0 && products.length > 0 ? (
-            <div className="bg-[#F3F3F5] rounded-[24px] p-10 text-center">
-              <p className="text-base sm:text-lg font-semibold text-[#18181B] mb-1.5">
-                {wishlistOnly
-                  ? 'Ainda não guardou nenhum artigo nos favoritos'
-                  : selectedCategory === 'Todos' && !searchQuery.trim()
-                  ? 'Nenhum artigo assinalado em Novidades & Destaques'
-                  : 'Nenhuma peça encontrada nesta seleção'}
-              </p>
-              <p className="text-xs sm:text-sm text-[#71717A] mb-5">
-                {selectedCategory === 'Todos' && !searchQuery.trim() && !wishlistOnly
-                  ? 'Explore as categorias acima ou os destaques da loja para ver todas as peças disponíveis.'
-                  : 'Toque no coração de um artigo para guardar ou explore toda a coleção.'}
-              </p>
               <button
                 type="button"
-                onClick={() => {
-                  onResetView();
-                  setSearchQuery('');
-                  if (selectedCategory === 'Todos' && !searchQuery.trim() && !wishlistOnly) {
-                    const firstPopulatedCat =
-                      filterTabs.find(
-                        (c) => c !== 'Todos' && products.some((p) => p.category === c)
-                      ) ||
-                      products[0]?.category ||
-                      'Todos';
-                    setSelectedCategory(firstPopulatedCat);
-                  } else {
-                    setSelectedCategory('Todos');
-                  }
-                }}
-                className="px-5 py-2.5 bg-[#2D2D2F] text-white text-xs font-semibold rounded-full hover:bg-[#18181B] transition-colors cursor-pointer"
+                onClick={scrollToCatalog}
+                className="px-4 py-1.5 rounded-full bg-white text-[#111111] text-[11px] sm:text-xs font-medium shadow-sm hover:bg-neutral-100 transition-colors cursor-pointer shrink-0"
               >
-                {selectedCategory === 'Todos' && !searchQuery.trim() && !wishlistOnly
-                  ? 'Explorar Categorias'
-                  : 'Ver Todos os Artigos'}
+                {cfg.heroPrimaryCta || 'Visitar loja'}
               </button>
             </div>
-          ) : filteredProducts.length > 0 ? (
-            <div
-              className={
-                isSingleColumn
-                  ? 'grid grid-cols-1 max-w-[680px] mx-auto gap-6 sm:gap-8'
-                  : 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6'
-              }
-            >
-              {filteredProducts.map((product, idx) =>
-                renderProductCard(product, idx, isSingleColumn)
+
+            {/* Center Monumental Bodoni Editorial Title + Bottom Integrated Mini Product Strip */}
+            <div className="relative z-10 px-4 sm:px-6 pb-4 sm:pb-6 pt-16 sm:pt-24 space-y-4">
+              <div className="text-center">
+                <h1 className="font-serif text-[54px] sm:text-[86px] lg:text-[112px] font-semibold uppercase tracking-[0.06em] leading-[0.9] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.3)] select-none">
+                  {wordmark}
+                </h1>
+              </div>
+
+              {/* 4+ Horizontal Mini Editorial Product Cards along Bottom of Hero */}
+              {heroMiniProducts.length > 0 && (
+                <div className="flex items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {heroMiniProducts.map((item) => {
+                    const saved = wishlist.includes(item.id);
+                    return (
+                      <article
+                        key={`hero-mini-${item.id}`}
+                        onClick={() => setQuickViewProduct(item)}
+                        className="group w-[112px] sm:w-[148px] lg:w-[164px] shrink-0 cursor-pointer flex flex-col"
+                      >
+                        <div className="relative w-full aspect-[3/4] rounded-[10px] overflow-hidden bg-[#F4F4F4]">
+                          <SafeImage
+                            src={item.image}
+                            alt={item.name}
+                            className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]"
+                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleWishlist(item.id);
+                            }}
+                            aria-label={saved ? 'Remover dos favoritos' : 'Guardar nos favoritos'}
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white shadow-xs flex items-center justify-center cursor-pointer"
+                          >
+                            <Heart
+                              className={`w-3 h-3 ${
+                                saved ? 'fill-[#EF4444] text-[#EF4444]' : 'text-[#EF4444]/80'
+                              }`}
+                              strokeWidth={1.85}
+                            />
+                          </button>
+                        </div>
+
+                        <p className="text-[11px] sm:text-xs font-medium text-white line-clamp-1 mt-1.5 leading-snug">
+                          {item.name}
+                        </p>
+                        <p className="text-[11px] sm:text-xs font-semibold text-white/95 tabular-nums">
+                          {formatMoney(item.price, settings.currencySymbol)}
+                        </p>
+                      </article>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          ) : null}
+          </div>
         </div>
+      )}
+
+      {/* SCREEN 2 GRID: "Os Seus Favoritos" OR Full Store Catalog */}
+      <div id="catalog-grid" ref={catalogSectionRef} className="space-y-4 scroll-mt-20">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h2 className="text-base sm:text-lg font-medium text-[#111111] truncate">
+              {wishlistOnly
+                ? 'Os Seus Favoritos'
+                : selectedCategory === 'Todos'
+                ? 'Coleção Completa'
+                : selectedCategory}
+            </h2>
+            <span className="text-xs text-[#71717A] tabular-nums">
+              ({filteredProducts.length})
+            </span>
+          </div>
+
+          {products.length > 0 && (
+            <label className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#E5E5E5] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] transition-colors cursor-pointer shrink-0">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#52525B]" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                aria-label="Filtrar e ordenar"
+                className="bg-transparent text-xs font-medium text-[#111111] focus:outline-none cursor-pointer pr-1"
+              >
+                <option value="featured">Filtrar</option>
+                <option value="price-asc">Menor Preço</option>
+                <option value="price-desc">Maior Preço</option>
+              </select>
+            </label>
+          )}
+        </div>
+
+        {searchQuery.trim() && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F5F5F5] px-4 py-2.5 text-xs">
+            <span className="text-[#111111]">
+              Resultados para{' '}
+              <strong className="font-semibold">&ldquo;{searchQuery.trim()}&rdquo;</strong> (
+              {filteredProducts.length}{' '}
+              {filteredProducts.length === 1 ? 'artigo' : 'artigos'})
+            </span>
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="font-medium text-[#52525B] hover:text-[#111111] underline underline-offset-4 cursor-pointer"
+            >
+              Limpar pesquisa
+            </button>
+          </div>
+        )}
+
+        {!isStoreLoaded && products.length === 0 ? (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 animate-pulse">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="space-y-2.5">
+                <div className="aspect-[4/5] rounded-[12px] bg-[#F4F4F4]" />
+                <div className="h-3.5 w-3/4 bg-[#F4F4F4] rounded" />
+                <div className="h-3.5 w-1/3 bg-[#F4F4F4] rounded" />
+              </div>
+            ))}
+          </div>
+        ) : filteredProducts.length === 0 && products.length > 0 ? (
+          <div className="rounded-xl bg-[#F7F7F7] border border-black/[0.05] p-10 text-center space-y-3">
+            <p className="text-sm sm:text-base font-medium text-[#111111]">
+              {wishlistOnly
+                ? 'Ainda não guardou nenhum artigo nos favoritos.'
+                : 'Nenhum artigo encontrado nesta seleção.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                onResetView();
+                setSearchQuery('');
+                setSelectedCategory('Todos');
+              }}
+              className="px-4 py-2 bg-[#111111] text-white text-xs font-medium rounded-[4px] hover:bg-[#27272A] transition-colors cursor-pointer"
+            >
+              Explorar Coleção
+            </button>
+          </div>
+        ) : filteredProducts.length > 0 ? (
+          <div
+            className={
+              isSingleColumn
+                ? 'grid grid-cols-1 max-w-[640px] mx-auto gap-7'
+                : 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-6 sm:gap-x-5 sm:gap-y-8'
+            }
+          >
+            {filteredProducts.map((product) => renderEditorialCard(product))}
+          </div>
+        ) : null}
       </div>
     </section>
   );

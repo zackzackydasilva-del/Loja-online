@@ -3,10 +3,7 @@ import { StoreProvider, useStore } from './context/StoreContext';
 import { Product, ProductCategory, StoreOrder } from './types/store';
 import { getCategoryParamFromLocation } from './utils/categoryLinks';
 import { StorefrontHeader } from './components/storefront/StorefrontHeader';
-import { StorefrontHero } from './components/storefront/StorefrontHero';
 import { ProductGrid } from './components/storefront/ProductGrid';
-import { StorefrontBottomBanner } from './components/storefront/StorefrontBottomBanner';
-import { ConjuntosSection } from './components/storefront/ConjuntosSection';
 import { StorefrontFooter } from './components/storefront/StorefrontFooter';
 import { StorefrontBottomNav } from './components/storefront/StorefrontBottomNav';
 import { ProductDetailModal } from './components/storefront/ProductDetailModal';
@@ -291,7 +288,7 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-[#18181B]">
+    <div className="min-h-screen flex flex-col bg-white text-[#111111]">
       <StorefrontHeader
         onNavigateSection={navigateStoreSection}
         searchOpen={storeSearchOpen}
@@ -302,20 +299,17 @@ const AppContent: React.FC = () => {
           setStoreSearchOpen(false);
           setWishlistOnly((v) => !v);
           requestAnimationFrame(() => {
-            const el = document.getElementById('catalog');
-            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           });
         }}
+        onResetWishlist={() => setWishlistOnly(false)}
       />
 
       <main className="flex-1">
-        <StorefrontHero onShopNow={(cat) => navigateStoreSection('catalog', cat)} />
         <ProductGrid
           wishlistOnly={wishlistOnly}
           onResetView={() => setWishlistOnly(false)}
         />
-        <StorefrontBottomBanner onShopNow={(cat) => navigateStoreSection('catalog', cat)} />
-        <ConjuntosSection />
       </main>
 
       <StorefrontFooter onNavigateCategory={(cat) => navigateStoreSection('catalog', cat)} />
@@ -326,8 +320,8 @@ const AppContent: React.FC = () => {
             ? 'profile'
             : wishlistOnly
             ? 'wishlist'
-            : storeSearchOpen
-            ? 'search'
+            : isCartOpen
+            ? 'bag'
             : 'home'
         }
         onHome={() => {
@@ -336,24 +330,12 @@ const AppContent: React.FC = () => {
           setSearchQuery('');
           navigateStoreSection('top', 'Todos');
         }}
-        onSearch={() => {
-          setProfileModalOpen(false);
-          setWishlistOnly(false);
-          const nextOpen = !storeSearchOpen;
-          setStoreSearchOpen(nextOpen);
-          if (nextOpen) {
-            requestAnimationFrame(() => {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            });
-          }
-        }}
         onToggleWishlist={() => {
           setProfileModalOpen(false);
           setStoreSearchOpen(false);
           setWishlistOnly((v) => !v);
           requestAnimationFrame(() => {
-            const el = document.getElementById('catalog');
-            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           });
         }}
         onProfile={() => setProfileModalOpen(true)}
